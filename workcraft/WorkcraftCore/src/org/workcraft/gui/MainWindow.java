@@ -61,6 +61,7 @@ import java.awt.geom.AffineTransform;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class MainWindow extends JFrame {
 
@@ -684,6 +685,22 @@ public class MainWindow extends JFrame {
         syncUtilityPanelDockableVisibility(workspaceDockable);
     }
 
+    private Collection<WorkspaceEntry> confirmCancellingTasksOrCancel() throws OperationCancelledException {
+        // Busy works already closed have their tasks cancelled
+        Collection<WorkspaceEntry> wes = Framework.getInstance().getTaskManager().getBusyWorks().stream()
+                .filter(we -> we.getTitle() != null)
+                .toList();
+
+        if (!wes.isEmpty()) {
+            String titles = wes.stream().map(we -> "'" + we.getTitle() + "'").collect(Collectors.joining(", "));
+            String message = "Tasks are still running on " + titles + ".";
+            if (!DialogUtils.showConfirmWarning(message, "Cancel them and exit?", TITLE_WORKCRAFT, false)) {
+                throw new OperationCancelledException();
+            }
+        }
+        return wes;
+    }
+
     private void syncUtilityPanelDockableVisibility(UtilityPanelDockable utilityPanelDockable) {
         boolean docked = isDocked(utilityPanelDockable);
         utilityPanelDockable.setClosed(!docked);
@@ -691,6 +708,8 @@ public class MainWindow extends JFrame {
     }
 
     public void shutdown() throws OperationCancelledException {
+        // Ask before the save prompts, but cancel the tasks only once nothing can abort the exit
+        Collection<WorkspaceEntry> busyWes = confirmCancellingTasksOrCancel();
         closeAllEditorPanelDockables();
         if (!weDockableMap.isEmpty()) {
             throw new OperationCancelledException();
@@ -705,6 +724,8 @@ public class MainWindow extends JFrame {
                 default -> throw new OperationCancelledException();
             }
         }
+        TaskManager taskManager = Framework.getInstance().getTaskManager();
+        busyWes.forEach(taskManager::cancelTasks);
         saveWindowGeometryToConfig();
         saveToolbarParametersToConfig();
         // Capture the window layout while the dock tree is still fully attached and visible.

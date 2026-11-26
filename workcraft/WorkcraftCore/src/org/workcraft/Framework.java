@@ -722,6 +722,10 @@ public final class Framework {
      */
     @SuppressWarnings("unused")
     public void closeWork(WorkspaceEntry we) {
+        if (we != null) {
+            // Results of running tasks must not be applied to a closed work
+            taskManager.cancelTasks(we);
+        }
         if ((we != null) && (mainWindow != null)) {
             we.setChanged(false);
             mainWindow.closeEditor(we);

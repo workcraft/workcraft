@@ -14,6 +14,7 @@ import org.workcraft.workspace.WorkspaceEntry;
 import javax.swing.*;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 public class CommandUtils {
 
@@ -242,14 +243,20 @@ public class CommandUtils {
             GraphEditor currentEditor = mainWindow.getCurrentEditor();
             WorkspaceEntry we = (currentEditor == null) ? null : currentEditor.getWorkspaceEntry();
             checkCommandApplicability(we, command);
-            command.run(we);
+            callForWork(we, () -> {
+                command.run(we);
+                return null;
+            });
         }
     }
 
     public static void run(WorkspaceEntry we, String className) {
         Command command = findMatchingCommand(className, Command.class);
         checkCommandApplicability(we, command);
-        command.run(we);
+        callForWork(we, () -> {
+            command.run(we);
+            return null;
+        });
     }
 
 
@@ -257,7 +264,7 @@ public class CommandUtils {
     public static <R> R execute(WorkspaceEntry we, String className) {
         ScriptableCommand<R> command = findMatchingCommand(className, ScriptableCommand.class);
         checkCommandApplicability(we, command);
-        return command.execute(we);
+        return callForWork(we, () -> command.execute(we));
     }
 
     @SuppressWarnings("unchecked")
@@ -265,7 +272,12 @@ public class CommandUtils {
         ScriptableDataCommand<R, D> command = CommandUtils.findMatchingCommand(className, ScriptableDataCommand.class);
         checkCommandApplicability(we, command);
         D data = command.deserialiseData(serialisedData);
-        return command.execute(we, data);
+        return callForWork(we, () -> command.execute(we, data));
+    }
+
+    // Tasks started by the command are tracked as using its work, so closing the work cancels them
+    private static <R> R callForWork(WorkspaceEntry we, Supplier<R> action) {
+        return Framework.getInstance().getTaskManager().callForWork(we, action);
     }
 
     private static void checkCommandApplicability(WorkspaceEntry we, Command command) {
