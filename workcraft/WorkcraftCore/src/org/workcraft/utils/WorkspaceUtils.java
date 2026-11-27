@@ -2,14 +2,18 @@ package org.workcraft.utils;
 
 import org.workcraft.Framework;
 import org.workcraft.dom.Model;
+import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.gui.MainWindow;
 import org.workcraft.gui.panels.WorkspacePanel;
 import org.workcraft.gui.workspace.Path;
 import org.workcraft.workspace.ModelEntry;
+import org.workcraft.workspace.Resource;
 import org.workcraft.workspace.Workspace;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.io.File;
+import java.util.Collection;
+import java.util.function.Function;
 
 public class WorkspaceUtils {
 
@@ -92,6 +96,34 @@ public class WorkspaceUtils {
             workspace.removeMount(path);
         }
         return isOpen;
+    }
+
+    /**
+     * Applies the reader to the work of the given file and returns its result. A work that is already loaded is used
+     * as is (so unsaved edits are seen); otherwise the file is read into a detached work, which is not added to the
+     * workspace (so it has no workspace path or title). The reader must only read the work and must not keep it.
+     */
+    public static <T> T readFromWork(File file, Function<WorkspaceEntry, T> reader) throws DeserialisationException {
+        WorkspaceEntry loadedWe = Framework.getInstance().getWorkspace().getWork(file);
+        if (loadedWe != null) {
+            return reader.apply(loadedWe);
+        }
+        ModelEntry me;
+        Collection<Resource> resources;
+        try {
+            me = WorkUtils.loadModel(file);
+            resources = WorkUtils.loadResources(file);
+        } catch (RuntimeException e) {
+            // Any failure to load is reported the same way; exceptions of the reader pass through as they are
+            throw new DeserialisationException(e);
+        }
+        if (me == null) {
+            throw new DeserialisationException("Cannot read model from work file '" + file.getAbsolutePath() + "'");
+        }
+        WorkspaceEntry we = new WorkspaceEntry();
+        we.setModelEntry(me);
+        resources.forEach(we::addResource);
+        return reader.apply(we);
     }
 
 }
