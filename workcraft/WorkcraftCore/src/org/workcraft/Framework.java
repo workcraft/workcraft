@@ -730,6 +730,14 @@ public final class Framework {
         updateJavaScript(we);
     }
 
+    /**
+     * Attaches a detached work to the workspace under the given path (without an editor), e.g. to show it.
+     */
+    public void attachWork(WorkspaceEntry we, Path<String> path) {
+        getWorkspace().attachWork(we, path);
+        updateJavaScript(we);
+    }
+
     public void openWorkEditor(WorkspaceEntry we) {
         if ((mainWindow != null) && (we != null)) {
             mainWindow.getOrCreateEditor(we);

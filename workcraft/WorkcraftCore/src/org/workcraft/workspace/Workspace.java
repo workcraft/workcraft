@@ -187,7 +187,15 @@ public class Workspace {
         if (path == null) {
             path = tempMountExternalFile(file);
         }
-        we.clearDetachedFile();
+        attachWork(we, path);
+    }
+
+    /**
+     * Attaches a detached work under the given (free) path, e.g. one without a file. From then on the workspace holds
+     * its path.
+     */
+    public void attachWork(WorkspaceEntry we, Path<String> path) {
+        we.clearDetached();
         addWork(path, we);
     }
 

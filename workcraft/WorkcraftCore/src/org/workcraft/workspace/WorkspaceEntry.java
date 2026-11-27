@@ -46,6 +46,7 @@ public class WorkspaceEntry implements ObservableState {
     private String details = null;
     private boolean temporary = false;
     private File detachedFile = null;
+    private String detachedTitle = null;
 
     public void setChanged(boolean changed) {
         if (this.changed != changed) {
@@ -53,12 +54,14 @@ public class WorkspaceEntry implements ObservableState {
             if (!changed) {
                 savedMemento = null;
             }
-            Framework framework = Framework.getInstance();
-            Workspace workspace = framework.getWorkspace();
-            workspace.fireEntryChanged(this);
-            MainWindow mainWindow = framework.getMainWindow();
-            if (mainWindow != null) {
-                mainWindow.refreshWorkspaceEntryTitle(this);
+            // A work that is not in the workspace has nothing to show there
+            if (getWorkspacePath() != null) {
+                Framework framework = Framework.getInstance();
+                framework.getWorkspace().fireEntryChanged(this);
+                MainWindow mainWindow = framework.getMainWindow();
+                if (mainWindow != null) {
+                    mainWindow.refreshWorkspaceEntryTitle(this);
+                }
             }
         }
     }
@@ -139,14 +142,29 @@ public class WorkspaceEntry implements ObservableState {
     }
 
     /**
-     * File of a detached work, or null for a work in the workspace, whose file is held by the workspace only.
+     * Work without a file that is not added to the workspace, e.g. a model derived from others for the time of a
+     * task. It has the given title and is unchanged until edited. It can be attached later under a workspace path by
+     * Workspace.attachWork.
+     */
+    public static WorkspaceEntry createDetached(String title, ModelEntry modelEntry) {
+        WorkspaceEntry result = new WorkspaceEntry();
+        result.detachedTitle = title;
+        result.setModelEntry(modelEntry);
+        result.changed = false;
+        return result;
+    }
+
+    /**
+     * File of a detached work, or null for a work in the workspace, whose file is held by the workspace only (and for
+     * a detached work without a file).
      */
     public File getDetachedFile() {
         return detachedFile;
     }
 
-    void clearDetachedFile() {
+    void clearDetached() {
         detachedFile = null;
+        detachedTitle = null;
     }
 
     /**
@@ -164,7 +182,7 @@ public class WorkspaceEntry implements ObservableState {
     public String getTitle() {
         Path<String> workspacePath = getWorkspacePath();
         String node = (workspacePath != null) ? workspacePath.getNode()
-                : (detachedFile != null) ? detachedFile.getName() : null;
+                : (detachedFile != null) ? detachedFile.getName() : detachedTitle;
 
         if (node == null) {
             return null;

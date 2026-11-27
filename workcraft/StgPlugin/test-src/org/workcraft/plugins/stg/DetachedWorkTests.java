@@ -89,6 +89,28 @@ class DetachedWorkTests {
     }
 
     @Test
+    void titledDetachedWorkTest() throws DeserialisationException {
+        Framework framework = Framework.getInstance();
+        Workspace workspace = framework.getWorkspace();
+        WorkspaceEntry loadedWe = framework.loadDetachedWork(file);
+        WorkspaceEntry we = WorkspaceEntry.createDetached("component", loadedWe.getModelEntry());
+        Assertions.assertEquals("component", we.getTitle());
+        Assertions.assertNull(we.getWorkspacePath());
+        Assertions.assertNull(workspace.getFile(we));
+        Assertions.assertFalse(we.isChanged());
+
+        org.workcraft.gui.workspace.Path<String> path = org.workcraft.gui.workspace.Path.append(
+                org.workcraft.gui.workspace.Path.root("circuit"), "component");
+
+        framework.attachWork(we, path);
+        Assertions.assertSame(we, workspace.getWork(path));
+        Assertions.assertEquals(path, we.getWorkspacePath());
+        Assertions.assertEquals("component", we.getTitle());
+        framework.closeWork(we);
+        Assertions.assertNull(workspace.getWork(path));
+    }
+
+    @Test
     void attachWorkTest() throws DeserialisationException {
         Framework framework = Framework.getInstance();
         Workspace workspace = framework.getWorkspace();
