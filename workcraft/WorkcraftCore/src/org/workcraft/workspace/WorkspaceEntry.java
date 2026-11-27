@@ -8,6 +8,7 @@ import org.workcraft.dom.visual.VisualModelTransformer;
 import org.workcraft.dom.visual.VisualNode;
 import org.workcraft.dom.visual.VisualTransformableNode;
 import org.workcraft.exceptions.DeserialisationException;
+import org.workcraft.exceptions.SerialisationException;
 import org.workcraft.gui.MainWindow;
 import org.workcraft.gui.MainWindowActions;
 import org.workcraft.gui.tools.GraphEditor;
@@ -19,6 +20,7 @@ import org.workcraft.utils.Hierarchy;
 import org.workcraft.utils.WorkUtils;
 
 import java.awt.geom.Point2D;
+import java.io.File;
 import java.util.*;
 
 public class WorkspaceEntry implements ObservableState {
@@ -43,6 +45,7 @@ public class WorkspaceEntry implements ObservableState {
     private Point2D pastePosition = null;
     private String details = null;
     private boolean temporary = false;
+    private File detachedFile = null;
 
     public void setChanged(boolean changed) {
         if (this.changed != changed) {
@@ -122,12 +125,50 @@ public class WorkspaceEntry implements ObservableState {
         return getModelEntry().getModel().getTitle();
     }
 
+    /**
+     * Work that is not added to the workspace, e.g. to read or update a file without showing it. Its title and file
+     * come from the given file, and it is unchanged until edited. It can be attached later by Workspace.attachWork.
+     */
+    public static WorkspaceEntry createDetached(File file, ModelEntry modelEntry, Collection<Resource> resources) {
+        WorkspaceEntry result = new WorkspaceEntry();
+        result.detachedFile = file;
+        result.setModelEntry(modelEntry);
+        resources.forEach(result::addResource);
+        result.changed = false;
+        return result;
+    }
+
+    /**
+     * File of a detached work, or null for a work in the workspace, whose file is held by the workspace only.
+     */
+    public File getDetachedFile() {
+        return detachedFile;
+    }
+
+    void clearDetachedFile() {
+        detachedFile = null;
+    }
+
+    /**
+     * Saves a detached work into the file, which becomes its file (as Save As does for a work in the workspace).
+     */
+    public void saveDetached(File file) throws SerialisationException {
+        if (getWorkspacePath() != null) {
+            throw new IllegalStateException("Work '" + getTitle() + "' is in the workspace, which holds its file");
+        }
+        WorkUtils.saveModel(modelEntry, getResources(), file);
+        detachedFile = file;
+        setChanged(false);
+    }
+
     public String getTitle() {
         Path<String> workspacePath = getWorkspacePath();
-        if (workspacePath == null) {
+        String node = (workspacePath != null) ? workspacePath.getNode()
+                : (detachedFile != null) ? detachedFile.getName() : null;
+
+        if (node == null) {
             return null;
         }
-        String node = workspacePath.getNode();
         int extensionIndex = node.lastIndexOf(FileFilters.DOCUMENT_EXTENSION);
         if (extensionIndex < 0) {
             return node;

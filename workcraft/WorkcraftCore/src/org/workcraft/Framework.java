@@ -702,6 +702,34 @@ public final class Framework {
         return we;
     }
 
+    /**
+     * Loads the file into a detached work (see WorkspaceEntry.createDetached), which is not added to the workspace.
+     * An already loaded work of the file is not used (its model is copied). Any failure to load is reported as
+     * DeserialisationException.
+     */
+    public WorkspaceEntry loadDetachedWork(File file) throws DeserialisationException {
+        ModelEntry me;
+        Collection<Resource> resources;
+        try {
+            me = WorkUtils.loadModel(file);
+            resources = WorkUtils.loadResources(file);
+        } catch (RuntimeException e) {
+            throw new DeserialisationException(e);
+        }
+        if (me == null) {
+            throw new DeserialisationException("Cannot read model from work file '" + file.getAbsolutePath() + "'");
+        }
+        return WorkspaceEntry.createDetached(file, createVisualIfAbsent(me), resources);
+    }
+
+    /**
+     * Attaches a detached work to the workspace (without an editor), e.g. for the user to save its changes.
+     */
+    public void attachWork(WorkspaceEntry we) {
+        getWorkspace().attachWork(we);
+        updateJavaScript(we);
+    }
+
     public void openWorkEditor(WorkspaceEntry we) {
         if ((mainWindow != null) && (we != null)) {
             mainWindow.getOrCreateEditor(we);
@@ -758,6 +786,11 @@ public final class Framework {
     public void saveWork(WorkspaceEntry we, File file) throws SerialisationException {
         if (we == null) return;
         Path<String> wsFrom = we.getWorkspacePath();
+        if (wsFrom == null) {
+            // A detached work is saved without adding it to the workspace
+            we.saveDetached(file);
+            return;
+        }
         Path<String> wsTo = workspace.getPath(file);
         if (wsTo == null) {
             wsTo = workspace.tempMountExternalFile(file);

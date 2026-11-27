@@ -65,7 +65,12 @@ public class Workspace {
     }
 
     public File getFile(WorkspaceEntry we) {
-        return getFile(getPath(we));
+        Path<String> path = (we == null) ? null : getPath(we);
+        if (path == null) {
+            // Not in the workspace: the file of a detached work, not the workspace directory (the empty path)
+            return (we == null) ? null : we.getDetachedFile();
+        }
+        return getFile(path);
     }
 
     public Path<String> getPath(File file) {
@@ -170,6 +175,20 @@ public class Workspace {
     public void addWork(Path<String> path, WorkspaceEntry we) {
         openFiles.put(path, we);
         fireEntryAdded(we);
+    }
+
+    /**
+     * Attaches a detached work (see WorkspaceEntry.createDetached) under the path of its file, without an editor. From
+     * then on the workspace is the only holder of its file.
+     */
+    public void attachWork(WorkspaceEntry we) {
+        File file = we.getDetachedFile();
+        Path<String> path = getPath(file);
+        if (path == null) {
+            path = tempMountExternalFile(file);
+        }
+        we.clearDetachedFile();
+        addWork(path, we);
     }
 
     public void removeWork(WorkspaceEntry we) {
