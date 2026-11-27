@@ -16,14 +16,8 @@ import java.util.function.Predicate;
  */
 public class VerificationGoal {
 
-    public enum Scope {
-        MODEL,
-        HIERARCHY_ROOT,
-    }
-
     private final String id;
     private final String title;
-    private final Scope scope;
     private final boolean cacheable;
     private final Predicate<WorkspaceEntry> applicability;
     private final Function<WorkspaceEntry, String> exceptionsProvider;
@@ -34,19 +28,18 @@ public class VerificationGoal {
     private String vacuityReason = null;
     private Function<WorkspaceEntry, Collection<VerificationDependency>> dependencyProvider = null;
 
-    public VerificationGoal(String id, String title, Scope scope, boolean cacheable,
+    public VerificationGoal(String id, String title, boolean cacheable,
             Predicate<WorkspaceEntry> applicability, Function<WorkspaceEntry, String> exceptionsProvider) {
 
         this.id = Objects.requireNonNull(id);
         this.title = Objects.requireNonNull(title);
-        this.scope = Objects.requireNonNull(scope);
         this.cacheable = cacheable;
         this.applicability = Objects.requireNonNull(applicability);
         this.exceptionsProvider = exceptionsProvider;
     }
 
     public VerificationGoal(String id, String title, Predicate<WorkspaceEntry> applicability) {
-        this(id, title, Scope.MODEL, true, applicability, null);
+        this(id, title, true, applicability, null);
     }
 
     /**
@@ -130,10 +123,6 @@ public class VerificationGoal {
 
     public String getTitle() {
         return title;
-    }
-
-    public Scope getScope() {
-        return scope;
     }
 
     /**
