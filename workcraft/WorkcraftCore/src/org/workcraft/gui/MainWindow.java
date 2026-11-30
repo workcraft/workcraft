@@ -247,6 +247,7 @@ public class MainWindow extends JFrame {
             editorPanelDockable = DockingUtils.createEditorDockable(editorPanel, title, firstEditorPanelDockable, persistentID);
         }
         weDockableMap.put(we, editorPanelDockable);
+        refreshEditorTitles();
         requestFocus(editorPanel);
         setWorkActionsEnabledness(true);
         // Refresh bounding boxes of all model components, so connections are clipped correctly
@@ -402,6 +403,7 @@ public class MainWindow extends JFrame {
             }
             // A work is loaded only while it has an editor; a No to saving discards
             Framework.getInstance().closeWork(we);
+            refreshEditorTitles();
             // Remove commands menu and update property editor panel
             if (currentEditor == editor) {
                 menu.setCommandsMenus(null);
@@ -1159,6 +1161,14 @@ public class MainWindow extends JFrame {
         } catch (OperationCancelledException ignored) {
             // Operation cancelled by the user
         }
+    }
+
+    /**
+     * Refresh the titles of all editors, e.g. when a work is opened, closed or saved under another name, as this may
+     * change the labels of other works with the same file name.
+     */
+    public void refreshEditorTitles() {
+        refreshWorkspaceEntryTitles(new ArrayList<>(weDockableMap.keySet()));
     }
 
     public void refreshWorkspaceEntryTitle(WorkspaceEntry we) {

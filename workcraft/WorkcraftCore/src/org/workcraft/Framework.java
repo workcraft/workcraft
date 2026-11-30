@@ -816,7 +816,8 @@ public final class Framework {
 
         we.setChanged(false);
         if (mainWindow != null) {
-            mainWindow.refreshWorkspaceEntryTitle(we);
+            // Saving under another name may change the labels of other works too
+            mainWindow.refreshEditorTitles();
         }
     }
 
