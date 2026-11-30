@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.workcraft.Framework;
 import org.workcraft.exceptions.DeserialisationException;
+import org.workcraft.exceptions.SerialisationException;
 import org.workcraft.utils.PackageUtils;
 import org.workcraft.workspace.Workspace;
 import org.workcraft.workspace.WorkspaceEntry;
@@ -49,6 +50,28 @@ class ExternalMountTests {
         Assertions.assertEquals("external-mount.stg", we2.getTitle());
         framework.closeWork(we2);
         Assertions.assertNull(workspace.getPath(file2));
+    }
+
+    @Test
+    void saveAsRemovesExternalMountTest(@TempDir Path dir)
+            throws IOException, URISyntaxException, DeserialisationException, SerialisationException {
+
+        String workPath = PackageUtils.getPackagePath(getClass(), "celement.stg.work");
+        URL url = ClassLoader.getSystemClassLoader().getResource(workPath);
+        File file = Files.copy(Path.of(url.toURI()), dir.resolve("external-save-as.stg.work")).toFile();
+        File otherFile = dir.resolve("external-save-as-copy.stg.work").toFile();
+
+        Framework framework = Framework.getInstance();
+        Workspace workspace = framework.getWorkspace();
+        WorkspaceEntry we = framework.loadWork(file, false);
+        framework.saveWork(we, otherFile);
+
+        // The work is listed once, under its new file, and the old file is not left mounted
+        Assertions.assertNull(workspace.getPath(file));
+        Assertions.assertEquals(workspace.getPath(otherFile), we.getWorkspacePath());
+        Assertions.assertEquals(1, workspace.getWorks().stream().filter(e -> e == we).count());
+        framework.closeWork(we);
+        Assertions.assertNull(workspace.getPath(otherFile));
     }
 
 }

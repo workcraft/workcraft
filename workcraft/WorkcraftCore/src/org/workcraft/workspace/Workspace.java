@@ -456,6 +456,10 @@ public class Workspace {
             msg += " and the open file path is corrected.";
             openFiles.removeKey(from);
             openFiles.put(to, openFileFrom);
+            // As on closing the work, the mount of a file opened from outside the workspace is not left behind
+            if (isTemporaryExternalMount(from)) {
+                removeMount(from);
+            }
         }
         LogUtils.logInfo(msg);
         fireWorkspaceChanged();
