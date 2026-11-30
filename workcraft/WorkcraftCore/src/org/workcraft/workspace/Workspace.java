@@ -200,8 +200,23 @@ public class Workspace {
     }
 
     public void removeWork(WorkspaceEntry we) {
+        Path<String> path = getPath(we);
         openFiles.removeValue(we);
+        // A file opened from outside the workspace is mounted only while its work is loaded, as a leftover mount
+        // would clutter the workspace and keep its name taken (so another file of that name would get a suffix)
+        if (isTemporaryExternalMount(path)) {
+            removeMount(path);
+        }
         fireEntryRemoved(we);
+    }
+
+    private boolean isTemporaryExternalMount(Path<String> path) {
+        if ((path == null) || !Path.root(EXTERNAL_PATH).equals(path.getParent())) {
+            return false;
+        }
+        synchronized (mounts) {
+            return mounts.containsKey(path) && !permanentMounts.containsKey(path);
+        }
     }
 
     public List<WorkspaceEntry> getWorks() {
