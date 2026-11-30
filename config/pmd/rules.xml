@@ -13,6 +13,7 @@
         <exclude name="ArrayIsStoredDirectly"/> <!-- Interesting to enforce, but used often -->
         <exclude name="AvoidPrintStackTrace"/> <!-- Interesting to enforce, but used often -->
         <exclude name="AvoidReassigningParameters"/> <!-- Probably harmless and used often -->
+        <exclude name="ControlFlowInTest"/> <!-- Too restrictive -->
         <exclude name="ForLoopCanBeForeach"/> <!-- Probably harmless and used often -->
         <exclude name="ImplicitFunctionalInterface"/> <!-- Too restrictive -->
         <exclude name="LiteralsFirstInComparisons" />  <!-- Interesting to enforce -->
