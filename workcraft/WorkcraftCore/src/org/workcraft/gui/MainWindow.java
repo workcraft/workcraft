@@ -595,7 +595,8 @@ public class MainWindow extends JFrame {
         // Setup docking manger (should go before perspective manager for correctly restoring window layout)
         EffectsManager.setPreview(new GhostPreview());
         DockingManager.setFloatingEnabled(true);
-        DockingManager.setAutoPersist(true);
+        // No auto-persist: its shutdown hook would save the layout of an abnormal exit (e.g. with editors open,
+        // which leaves out the document placeholder and hides all editors on the next start); shutdown saves it
         // Select the first tab of a group (e.g. Output) unless the layout stores another one
         DockingManager.setSelectFirstTabByDefault(true);
         PropertyManager.getDockingPortRoot().setTabPlacement(SwingConstants.TOP);
@@ -709,9 +710,6 @@ public class MainWindow extends JFrame {
         // Capture the window layout while the dock tree is still fully attached and visible.
         saveDockingLayout();
 
-        // Disable Flexdock auto-persist before content.remove() has detached the dock tree
-        // (otherwise its JVM shutdown hook would save corrupted layout data).
-        DockingManager.setAutoPersist(false);
         content.remove(defaultDockingPort);
         outputLogPanel.releaseStream();
         errorLogPanel.releaseStream();
