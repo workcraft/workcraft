@@ -710,12 +710,14 @@ public class MainWindow extends JFrame {
     public void shutdown() throws OperationCancelledException {
         // Ask before the save prompts, but cancel the tasks only once nothing can abort the exit
         Collection<WorkspaceEntry> busyWes = confirmCancellingTasksOrCancel();
-        closeAllEditorPanelDockables();
+        Workspace workspace = Framework.getInstance().getWorkspace();
+        // Works without an open editor would be lost too, so offer to save all of them
+        saveChangedWorksOrCancel(workspace.getWorks());
+        closeEditorPanelDockables();
         if (!weDockableMap.isEmpty()) {
             throw new OperationCancelledException();
         }
 
-        Workspace workspace = Framework.getInstance().getWorkspace();
         if (workspace.isChanged() && !workspace.isTemporary()) {
             String message = "Current workspace has unsaved changes.\n" + "Save before closing?";
             switch (DialogUtils.showYesNoCancel(message, TITLE_CLOSE_WORK)) {
@@ -1072,7 +1074,11 @@ public class MainWindow extends JFrame {
         }
     }
     public void saveChangedWorksOrCancel() throws OperationCancelledException {
-        Collection<WorkspaceEntry> wes = weDockableMap.keySet().stream().filter(WorkspaceEntry::isChanged).toList();
+        saveChangedWorksOrCancel(weDockableMap.keySet());
+    }
+
+    private void saveChangedWorksOrCancel(Collection<WorkspaceEntry> candidates) throws OperationCancelledException {
+        Collection<WorkspaceEntry> wes = candidates.stream().filter(WorkspaceEntry::isChanged).toList();
         if (wes.size() == 1) {
             WorkspaceEntry we = wes.iterator().next();
             saveChangedWorkOrCancel(we);
@@ -1204,21 +1210,25 @@ public class MainWindow extends JFrame {
     public void closeAllEditorPanelDockables() {
         try {
             saveChangedWorksOrCancel();
-            Set<EditorPanelDockable> editorPanelDockables = new HashSet<>(weDockableMap.values());
-            for (EditorPanelDockable editorPanelDockable : editorPanelDockables) {
-                if (DockingManager.isMaximized(editorPanelDockable)) {
-                    togglePanelDockableMaximized(editorPanelDockable);
-                }
-            }
-            for (EditorPanelDockable editorPanelDockable : editorPanelDockables) {
-                try {
-                    closeEditorPanelDockable(editorPanelDockable, false);
-                } catch (ClassCastException ignored) {
-                    // FIXME: Flexdock may throw ClassCast exception when closing Workcraft.
-                }
-            }
+            closeEditorPanelDockables();
         } catch (OperationCancelledException ignored) {
             // Operation cancelled by the user
+        }
+    }
+
+    private void closeEditorPanelDockables() {
+        Set<EditorPanelDockable> editorPanelDockables = new HashSet<>(weDockableMap.values());
+        for (EditorPanelDockable editorPanelDockable : editorPanelDockables) {
+            if (DockingManager.isMaximized(editorPanelDockable)) {
+                togglePanelDockableMaximized(editorPanelDockable);
+            }
+        }
+        for (EditorPanelDockable editorPanelDockable : editorPanelDockables) {
+            try {
+                closeEditorPanelDockable(editorPanelDockable, false);
+            } catch (ClassCastException ignored) {
+                // FIXME: Flexdock may throw ClassCast exception when closing Workcraft.
+            }
         }
     }
 
