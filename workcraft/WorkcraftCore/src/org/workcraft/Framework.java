@@ -758,15 +758,17 @@ public final class Framework {
      */
     @SuppressWarnings("unused")
     public void closeWork(WorkspaceEntry we) {
-        if (we != null) {
-            // Results of running tasks must not be applied to a closed work
-            taskManager.cancelTasks(we);
+        if (we == null) {
+            return;
         }
-        if ((we != null) && (mainWindow != null)) {
-            we.setChanged(false);
-            mainWindow.closeEditor(we);
+        // Results of running tasks must not be applied to a closed work
+        taskManager.cancelTasks(we);
+        if (mainWindow != null) {
+            // Without asking: changes are discarded and tasks are cancelled
+            mainWindow.closeEditor(we, false);
         }
-        if (we != null) {
+        // Closing the editor may have unloaded the work already
+        if (we.getWorkspacePath() != null) {
             workspace.removeWork(we);
         }
     }

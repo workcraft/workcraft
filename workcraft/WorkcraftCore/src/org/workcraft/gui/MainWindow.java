@@ -95,6 +95,7 @@ public class MainWindow extends JFrame {
     public static final String TITLE_PLACEHOLDER = "";
     private static final String PREFIX_DOCUMENT = "Document";
     private static final String TITLE_CLOSE_WORK = "Close work";
+    private static final String QUESTION_CANCEL_TASKS_AND_CLOSE = "Cancel them and close?";
     private static final String SYMBOL_INFO = Character.toString((char) 0x2709);
     private static final String SYMBOL_PROBLEM = Character.toString((char) 0x26A0);
 
@@ -386,8 +387,9 @@ public class MainWindow extends JFrame {
             // Switch to default tool in case there were captured mementos
             Toolbox toolbox = getToolbox(we);
             toolbox.selectDefaultTool();
-            // Prompt to save changes if necessary
+            // Ask about running tasks and unsaved changes if necessary
             if (promptSave) {
+                confirmCancellingTasksOrCancel(Collections.singleton(we), QUESTION_CANCEL_TASKS_AND_CLOSE);
                 saveChangedWorkOrCancel(we);
             }
             // Un-maximise the editor panel
@@ -395,12 +397,11 @@ public class MainWindow extends JFrame {
                 togglePanelDockableMaximized(editorPanelDockable);
             }
             EditorPanelDockable removedEditorPanelDockable = weDockableMap.remove(we);
-            // Close the work if it has no associated dockables, or clear listeners otherwise
-            if (removedEditorPanelDockable == null) {
-                Framework.getInstance().closeWork(we);
-            } else {
+            if (removedEditorPanelDockable != null) {
                 removedEditorPanelDockable.clearTabListeners();
             }
+            // A work is loaded only while it has an editor; a No to saving discards
+            Framework.getInstance().closeWork(we);
             // Remove commands menu and update property editor panel
             if (currentEditor == editor) {
                 menu.setCommandsMenus(null);
@@ -685,16 +686,18 @@ public class MainWindow extends JFrame {
         syncUtilityPanelDockableVisibility(workspaceDockable);
     }
 
-    private Collection<WorkspaceEntry> confirmCancellingTasksOrCancel() throws OperationCancelledException {
-        // Busy works already closed have their tasks cancelled
+    // The returned busy works are not cancelled yet; detached works are not asked about, as the user cannot see them
+    private Collection<WorkspaceEntry> confirmCancellingTasksOrCancel(Collection<WorkspaceEntry> candidates,
+            String question) throws OperationCancelledException {
+
         Collection<WorkspaceEntry> wes = Framework.getInstance().getTaskManager().getBusyWorks().stream()
-                .filter(we -> we.getTitle() != null)
+                .filter(we -> (we.getWorkspacePath() != null) && candidates.contains(we))
                 .toList();
 
         if (!wes.isEmpty()) {
             String titles = wes.stream().map(we -> "'" + we.getTitle() + "'").collect(Collectors.joining(", "));
             String message = "Tasks are still running on " + titles + ".";
-            if (!DialogUtils.showConfirmWarning(message, "Cancel them and exit?", TITLE_WORKCRAFT, false)) {
+            if (!DialogUtils.showConfirmWarning(message, question, TITLE_WORKCRAFT, false)) {
                 throw new OperationCancelledException();
             }
         }
@@ -709,7 +712,10 @@ public class MainWindow extends JFrame {
 
     public void shutdown() throws OperationCancelledException {
         // Ask before the save prompts, but cancel the tasks only once nothing can abort the exit
-        Collection<WorkspaceEntry> busyWes = confirmCancellingTasksOrCancel();
+        TaskManager taskManager = Framework.getInstance().getTaskManager();
+        Collection<WorkspaceEntry> busyWes = confirmCancellingTasksOrCancel(taskManager.getBusyWorks(),
+                "Cancel them and exit?");
+
         Workspace workspace = Framework.getInstance().getWorkspace();
         // Works without an open editor would be lost too, so offer to save all of them
         saveChangedWorksOrCancel(workspace.getWorks());
@@ -726,7 +732,6 @@ public class MainWindow extends JFrame {
                 default -> throw new OperationCancelledException();
             }
         }
-        TaskManager taskManager = Framework.getInstance().getTaskManager();
         busyWes.forEach(taskManager::cancelTasks);
         saveWindowGeometryToConfig();
         saveToolbarParametersToConfig();
@@ -1209,7 +1214,9 @@ public class MainWindow extends JFrame {
 
     public void closeAllEditorPanelDockables() {
         try {
+            confirmCancellingTasksOrCancel(weDockableMap.keySet(), QUESTION_CANCEL_TASKS_AND_CLOSE);
             saveChangedWorksOrCancel();
+            // Unticked works are discarded, as their editors close without asking
             closeEditorPanelDockables();
         } catch (OperationCancelledException ignored) {
             // Operation cancelled by the user
@@ -1233,7 +1240,27 @@ public class MainWindow extends JFrame {
     }
 
     public void closeEditor(WorkspaceEntry we) {
-        closeEditorPanelDockable(weDockableMap.get(we), true);
+        closeEditor(we, true);
+    }
+
+    /**
+     * Close the editor of the work, which unloads it. When prompting, the user is asked about its running tasks and
+     * unsaved changes, also for a work without an editor (e.g. closed in the workspace panel); otherwise changes are
+     * discarded and tasks are cancelled.
+     */
+    public void closeEditor(WorkspaceEntry we, boolean prompt) {
+        EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
+        if (editorPanelDockable != null) {
+            closeEditorPanelDockable(editorPanelDockable, prompt);
+        } else if (prompt && (we != null) && (we.getWorkspacePath() != null)) {
+            try {
+                confirmCancellingTasksOrCancel(Collections.singleton(we), QUESTION_CANCEL_TASKS_AND_CLOSE);
+                saveChangedWorkOrCancel(we);
+                Framework.getInstance().closeWork(we);
+            } catch (OperationCancelledException ignored) {
+                // Operation cancelled by the user
+            }
+        }
     }
 
     public void undo() {
