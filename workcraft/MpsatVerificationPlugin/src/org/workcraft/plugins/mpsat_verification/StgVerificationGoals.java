@@ -32,7 +32,7 @@ public final class StgVerificationGoals {
             "stg.output-determinacy", "Output determinacy", STG_APPLICABILITY).setOrder(20);
 
     public static final VerificationGoal INPUT_PROPERNESS = new VerificationGoal(
-            "stg.input-properness", "Input properness", VerificationGoal.Scope.MODEL, true, STG_APPLICABILITY,
+            "stg.input-properness", "Input properness", true, STG_APPLICABILITY,
             we -> getCanonicalText(new InputPropernessDataPreserver(we).loadData())).setOrder(30);
 
     public static final VerificationGoal MUTEX_PROTOCOL = new VerificationGoal(
@@ -40,11 +40,11 @@ public final class StgVerificationGoals {
             .setVacuity(we -> WorkspaceUtils.getAs(we, StgModel.class).getMutexPlaces().isEmpty(), "no mutex places");
 
     public static final VerificationGoal OUTPUT_PERSISTENCY = new VerificationGoal(
-            "stg.output-persistency", "Output persistency", VerificationGoal.Scope.MODEL, true,
+            "stg.output-persistency", "Output persistency", true,
             STG_APPLICABILITY, StgVerificationGoals::getOutputPersistencyExceptions).setOrder(50);
 
     public static final VerificationGoal LOCAL_SELF_TRIGGERING = new VerificationGoal(
-            "stg.local-self-triggering", "Absence of local self-triggering", VerificationGoal.Scope.MODEL, true,
+            "stg.local-self-triggering", "Absence of local self-triggering", true,
             STG_APPLICABILITY, we -> getCanonicalText(new LocalSelfTriggeringDataPreserver(we).loadData()))
             .setOrder(60);
 
@@ -56,7 +56,7 @@ public final class StgVerificationGoals {
             .setOrder(80);
 
     public static final VerificationGoal DI_INTERFACE = new VerificationGoal(
-            "stg.di-interface", "Delay insensitive interface", VerificationGoal.Scope.MODEL, true,
+            "stg.di-interface", "Delay insensitive interface", true,
             STG_APPLICABILITY, StgVerificationGoals::getDiInterfaceExceptions).setOrder(90);
 
     static {

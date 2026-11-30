@@ -33,7 +33,7 @@ class VerificationResultStoreTests {
     private final VerificationGoal plainGoal = new VerificationGoal("test.plain", "Plain goal", we -> true);
 
     private final VerificationGoal exceptionsGoal = new VerificationGoal("test.exceptions", "Goal with exceptions",
-            VerificationGoal.Scope.MODEL, true, we -> true, we -> exceptions.get());
+            true, we -> true, we -> exceptions.get());
 
     @BeforeAll
     static void init() {

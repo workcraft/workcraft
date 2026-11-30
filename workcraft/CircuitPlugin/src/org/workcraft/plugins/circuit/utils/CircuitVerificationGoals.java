@@ -37,7 +37,7 @@ public final class CircuitVerificationGoals {
      * recognition depends on the global settings, hence the ignored signals are the exceptions of this goal.
      */
     public static final VerificationGoal OUTPUT_PERSISTENCY = new VerificationGoal(
-            "circuit.output-persistency", "Output persistency", VerificationGoal.Scope.MODEL, true,
+            "circuit.output-persistency", "Output persistency", true,
             FLAT_CIRCUIT_APPLICABILITY, CircuitVerificationGoals::getOutputPersistencyExceptions)
             .setOrder(20).setDependencies(CircuitVerificationGoals::getDependencies);
 
@@ -66,10 +66,12 @@ public final class CircuitVerificationGoals {
 
     /**
      * N-way conformation of the reference STGs of the circuit components (and of its environment), which makes
-     * sense only for a hierarchical circuit, i.e. one with components that have refinement models.
+     * sense only for a hierarchical circuit, i.e. one with components that have refinement models. It applies to
+     * every hierarchical circuit of a design, not only to its root: each is composed with the refinement models of
+     * its own components, one level down (see getHierarchyDependencies).
      */
     public static final VerificationGoal NWAY_CONFORMATION = new VerificationGoal(
-            "circuit.nway-conformation", "N-way conformation", VerificationGoal.Scope.HIERARCHY_ROOT, true,
+            "circuit.nway-conformation", "N-way conformation", true,
             CircuitVerificationGoals::isHierarchical, null)
             .setOrder(50).setDependencies(CircuitVerificationGoals::getHierarchyDependencies);
 
