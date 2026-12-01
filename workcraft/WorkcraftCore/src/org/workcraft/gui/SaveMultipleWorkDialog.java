@@ -2,7 +2,6 @@ package org.workcraft.gui;
 
 import org.workcraft.Framework;
 import org.workcraft.gui.dialogs.ModalDialog;
-import org.workcraft.gui.trees.TreeWindow;
 import org.workcraft.gui.workspace.WorkspaceChooser;
 import org.workcraft.utils.GuiUtils;
 import org.workcraft.utils.SortUtils;
@@ -11,6 +10,7 @@ import org.workcraft.workspace.WorkspaceEntry;
 
 import javax.swing.*;
 import java.awt.*;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,7 +23,7 @@ public class SaveMultipleWorkDialog extends ModalDialog<Void> {
 
         Workspace workspace = Framework.getInstance().getWorkspace();
         for (WorkspaceEntry we : workspace.getWorks()) {
-            chooser.setChecked(we.getWorkspacePath(), true);
+            chooser.setChecked(we, true);
         }
         // Set minimal size before reducing to screen dimension
         setMinimumSize(new Dimension(300, 300));
@@ -32,14 +32,9 @@ public class SaveMultipleWorkDialog extends ModalDialog<Void> {
 
     @Override
     public JPanel createContentPanel() {
-        Workspace workspace = Framework.getInstance().getWorkspace();
-        chooser = new WorkspaceChooser(workspace, path -> {
-            WorkspaceEntry we = workspace.getWork(path);
-            return (we != null) && we.isChanged();
-        });
+        chooser = new WorkspaceChooser(WorkspaceEntry::isChanged);
         chooser.setBorder(GuiUtils.getTitledBorder("Select modified models to save:"));
-        chooser.setCheckBoxMode(TreeWindow.CheckBoxMode.LEAF);
-        chooser.setFileterVisibility(false);
+        chooser.setFilterVisibility(false);
 
         JPanel result = super.createContentPanel();
         result.setLayout(new BorderLayout());
@@ -52,20 +47,23 @@ public class SaveMultipleWorkDialog extends ModalDialog<Void> {
         Workspace workspace = Framework.getInstance().getWorkspace();
 
         // First, modified works that have a file (ordered by title)
-        result.addAll(chooser.getCheckedNodes().stream()
-                .filter(we -> workspace.getFile(we).exists())
-                .map(workspace::getWork)
+        result.addAll(chooser.getCheckedWorks().stream()
+                .filter(we -> hasFile(workspace, we))
                 .sorted((we1, we2) -> SortUtils.compareNatural(we1.getTitle(), we2.getTitle()))
                 .toList());
 
         // Then, modified works without a file (ordered by title)
-        result.addAll(chooser.getCheckedNodes().stream()
-                .filter(we -> !workspace.getFile(we).exists())
-                .map(workspace::getWork)
+        result.addAll(chooser.getCheckedWorks().stream()
+                .filter(we -> !hasFile(workspace, we))
                 .sorted((we1, we2) -> SortUtils.compareNatural(we1.getTitle(), we2.getTitle()))
                 .toList());
 
         return result;
+    }
+
+    private static boolean hasFile(Workspace workspace, WorkspaceEntry we) {
+        File file = workspace.getFile(we);
+        return (file != null) && file.exists();
     }
 
 }
