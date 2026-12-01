@@ -13,8 +13,11 @@ import org.workcraft.workspace.WorkspaceEntry;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 public class WorkspaceUtils {
@@ -107,11 +110,47 @@ public class WorkspaceUtils {
         if (file == null) {
             return null;
         }
-        String name = getLabelName(file);
-        List<List<String>> otherDirNames = new ArrayList<>();
+        List<File> otherFiles = new ArrayList<>();
         for (WorkspaceEntry otherWe : workspace.getWorks()) {
             File otherFile = (otherWe == we) ? null : getSavedFile(workspace, otherWe);
-            if ((otherFile != null) && name.equals(getLabelName(otherFile)) && !file.equals(otherFile)) {
+            if (otherFile != null) {
+                otherFiles.add(otherFile);
+            }
+        }
+        return getLabelQualifier(file, otherFiles);
+    }
+
+    /**
+     * getLabelQualifier for all loaded works at once: each work's file is looked up once, rather than once for every
+     * other work, so this suits views showing all the works.
+     */
+    public static Map<WorkspaceEntry, String> getLabelQualifiers() {
+        Workspace workspace = Framework.getInstance().getWorkspace();
+        Map<WorkspaceEntry, File> files = new HashMap<>();
+        for (WorkspaceEntry we : workspace.getWorks()) {
+            File file = getSavedFile(workspace, we);
+            if (file != null) {
+                files.put(we, file);
+            }
+        }
+        Map<WorkspaceEntry, String> result = new HashMap<>();
+        for (Map.Entry<WorkspaceEntry, File> entry : files.entrySet()) {
+            String qualifier = getLabelQualifier(entry.getValue(), files.values());
+            if (qualifier != null) {
+                result.put(entry.getKey(), qualifier);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * As getLabelQualifier for a work, but telling the file (or directory) apart from the given ones.
+     */
+    public static String getLabelQualifier(File file, Collection<File> otherFiles) {
+        String name = getLabelName(file);
+        List<List<String>> otherDirNames = new ArrayList<>();
+        for (File otherFile : otherFiles) {
+            if (name.equals(getLabelName(otherFile)) && !file.equals(otherFile)) {
                 otherDirNames.add(getDirNames(otherFile));
             }
         }

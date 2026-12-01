@@ -6,6 +6,7 @@ import org.workcraft.gui.workspace.Path;
 import org.workcraft.utils.DialogUtils;
 import org.workcraft.utils.FileUtils;
 import org.workcraft.workspace.FileFilters;
+import org.workcraft.workspace.Workspace;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import javax.swing.*;
@@ -16,32 +17,41 @@ public class WorkspacePanel extends JPanel {
 
     private static final String DIALOG_SAVE_WORKSPACE_AS = "Save workspace as...";
 
-    private final WorkspaceWorkList workList;
+    private final WorkspaceView workspaceView;
 
     public WorkspacePanel() {
         super();
-        workList = new WorkspaceWorkList();
+        workspaceView = new WorkspaceView();
         JScrollPane scrollPane = new JScrollPane();
         scrollPane.getVerticalScrollBar().setUnitIncrement(8);
-        scrollPane.setViewportView(workList);
+        scrollPane.setViewportView(workspaceView);
 
         setLayout(new BorderLayout());
         this.add(scrollPane, BorderLayout.CENTER);
     }
 
-    public void addToWorkspace(Path<String> path) {
+    public static void linkDirectories() {
         JFileChooser fc = new JFileChooser();
         Framework framework = Framework.getInstance();
         fc.setCurrentDirectory(framework.getLastDirectory());
-        fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
-        fc.setDialogTitle("Link to workspace");
+        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        fc.setDialogTitle("Link directory");
         fc.setMultiSelectionEnabled(true);
-        fc.addChoosableFileFilter(FileFilters.DOCUMENT_FILES);
-        fc.setFileFilter(fc.getAcceptAllFileFilter());
         if (DialogUtils.showFileOpener(fc)) {
-            for (File file : fc.getSelectedFiles()) {
-                Path<String> pathName = Path.append(path, file.getName());
-                framework.getWorkspace().addMount(pathName, file, false);
+            Workspace workspace = framework.getWorkspace();
+            for (File dir : fc.getSelectedFiles()) {
+                // A directory inside or around a linked one may be linked too
+                if (workspace.getMountPath(dir) != null) {
+                    DialogUtils.showError("Directory '" + dir.getAbsolutePath() + "' is already linked.");
+                    continue;
+                }
+                // Directories of the same name are linked under distinct names
+                String name = dir.getName();
+                Path<String> path = Path.root(name);
+                for (int i = 2; workspace.getFile(path).exists(); i++) {
+                    path = Path.root(name + " " + i);
+                }
+                workspace.addMount(path, dir, false);
             }
             framework.setLastDirectory(fc.getCurrentDirectory());
         }
@@ -98,19 +108,23 @@ public class WorkspacePanel extends JPanel {
     }
 
     public void refresh() {
-        workList.refresh();
+        workspaceView.refresh();
+    }
+
+    public void refreshTitles() {
+        workspaceView.refreshTitles();
     }
 
     public void setSelectedWork(WorkspaceEntry we) {
-        workList.setSelectedWork(we);
+        workspaceView.setSelectedWork(we);
     }
 
     public void pauseUpdates() {
-        // The works list coalesces its updates; to be removed with the pause API
+        // The view coalesces its updates; to be removed with the pause API
     }
 
     public void resumeUpdates() {
-        // The works list coalesces its updates; to be removed with the pause API
+        // The view coalesces its updates; to be removed with the pause API
     }
 
 }

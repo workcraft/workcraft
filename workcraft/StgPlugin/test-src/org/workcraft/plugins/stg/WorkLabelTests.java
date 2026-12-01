@@ -107,6 +107,18 @@ class WorkLabelTests {
     }
 
     @Test
+    void directoryTest() {
+        // Linked directories of the same name are told apart as works are
+        File dir1 = dir.resolve("a/x/lib").toFile();
+        File dir2 = dir.resolve("b/x/lib").toFile();
+        File dir3 = dir.resolve("c/other").toFile();
+        List<File> dirs = List.of(dir1, dir2, dir3);
+        Assertions.assertEquals("a/...", WorkspaceUtils.getLabelQualifier(dir1, dirs));
+        Assertions.assertEquals("b/...", WorkspaceUtils.getLabelQualifier(dir2, dirs));
+        Assertions.assertNull(WorkspaceUtils.getLabelQualifier(dir3, dirs));
+    }
+
+    @Test
     void unsavedWorkTest() {
         WorkspaceEntry we = Framework.getInstance().createWork(new ModelEntry(new StgDescriptor(), new Stg()),
                 "unsaved-label");

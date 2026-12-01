@@ -4,8 +4,6 @@ import org.workcraft.Framework;
 import org.workcraft.commands.Command;
 import org.workcraft.gui.MainWindow;
 import org.workcraft.gui.Menu;
-import org.workcraft.gui.trees.TreePopupProvider;
-import org.workcraft.gui.workspace.Path;
 import org.workcraft.plugins.PluginManager;
 import org.workcraft.utils.CommandUtils;
 import org.workcraft.workspace.*;
@@ -15,49 +13,13 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.List;
 
-public class WorkspacePopupProvider implements TreePopupProvider<Path<String>> {
+// Menu items for works and files, shared by the context menus of the Workspace panel
+public final class WorkspacePopupProvider {
 
-    private final WorkspacePanel workspacePanel;
-
-    public WorkspacePopupProvider(WorkspacePanel workspacePanel) {
-        this.workspacePanel = workspacePanel;
+    private WorkspacePopupProvider() {
     }
 
-    @Override
-    public JPopupMenu getPopup(final Path<String> path) {
-        JPopupMenu popup = new JPopupMenu();
-
-        Workspace workspace = Framework.getInstance().getWorkspace();
-        File file = workspace.getFile(path);
-        if (file.isDirectory()) {
-            addDirectoryMenuItems(path, popup);
-        }
-
-        if (WorkspaceTree.isLeaf(workspace, path)) {
-            popup.addSeparator();
-            WorkspaceEntry we = workspace.getWork(path);
-            if (we == null) {
-                addFileMenuItems(file, popup);
-            } else {
-                addWorkMenuItems(we, popup);
-                addCommandMenus(we, popup);
-            }
-        }
-        return popup;
-    }
-
-    private void addDirectoryMenuItems(Path<String> path, JPopupMenu popup) {
-        MainWindow mainWindow = Framework.getInstance().getMainWindow();
-        popup.addSeparator();
-        final JMenuItem miLink = new JMenuItem("Link external files or directories...");
-        miLink.addActionListener(event -> workspacePanel.addToWorkspace(path));
-        popup.add(miLink);
-        final JMenuItem miCreateWork = new JMenuItem("Create work...");
-        miCreateWork.addActionListener(event -> mainWindow.createWork(path));
-        popup.add(miCreateWork);
-    }
-
-    private static void addFileMenuItems(File file, JPopupMenu popup) {
+    static void addFileMenuItems(File file, JPopupMenu popup) {
         if (file.exists()) {
             Framework framework = Framework.getInstance();
             MainWindow mainWindow = framework.getMainWindow();

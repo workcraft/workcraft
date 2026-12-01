@@ -15,15 +15,13 @@ import org.workcraft.gui.tools.GraphEditor;
 import org.workcraft.gui.workspace.Path;
 import org.workcraft.observation.*;
 import org.workcraft.plugins.builtin.settings.EditorCommonSettings;
-import org.workcraft.utils.ColorUtils;
 import org.workcraft.utils.DialogUtils;
+import org.workcraft.utils.GuiUtils;
 import org.workcraft.utils.Hierarchy;
 import org.workcraft.utils.TextUtils;
 import org.workcraft.utils.WorkUtils;
 import org.workcraft.utils.WorkspaceUtils;
 
-import javax.swing.UIManager;
-import java.awt.Color;
 import java.awt.geom.Point2D;
 import java.io.File;
 import java.util.*;
@@ -31,6 +29,7 @@ import java.util.*;
 public class WorkspaceEntry implements ObservableState {
 
     private static final Point2D DEFAULT_PASTE_OFFSET = new Point2D.Double(1.0, 1.0);
+    public static final String CHANGED_MARK = "*";
 
     private final Map<String, Resource> resources = new HashMap<>();
     private ModelEntry modelEntry = null;
@@ -212,16 +211,35 @@ public class WorkspaceEntry implements ObservableState {
     }
 
     public String getHtmlDetailedTitle() {
-        String prefix = isChanged() ? "*" : "";
+        return "<html>" + getTitleMark() + getHtmlDetailedLabel() + "</html>";
+    }
+
+    /**
+     * Mark before the title: an asterisk for a changed work, otherwise empty.
+     */
+    public String getTitleMark() {
+        return isChanged() ? CHANGED_MARK : "";
+    }
+
+    /**
+     * The detailed title without the mark and the html tags, for views that show the mark apart.
+     */
+    public String getHtmlDetailedLabel() {
+        return getHtmlDetailedLabel(WorkspaceUtils.getLabelQualifier(this));
+    }
+
+    /**
+     * As getHtmlDetailedLabel, with the label qualifier found already (see WorkspaceUtils.getLabelQualifiers).
+     */
+    public String getHtmlDetailedLabel(String qualifier) {
         String suffix = getModelTypeSuffix();
         // File name rather than title, with a dimmed directory path telling apart works of the same file name
         String label = TextUtils.escapeHtml(WorkspaceUtils.getLabelName(this));
-        String qualifier = WorkspaceUtils.getLabelQualifier(this);
         if (qualifier != null) {
-            label = getDimmedHtml(qualifier + "/") + label;
+            label = GuiUtils.getDimmedHtml(qualifier + "/") + label;
         }
         String formattedTitle = temporary ? "<i>" + label + "</i>" : label;
-        return "<html>" + prefix + formattedTitle + getDetails() + suffix + "</html>";
+        return formattedTitle + getDetails() + suffix;
     }
 
     private String getModelTypeSuffix() {
@@ -230,20 +248,10 @@ public class WorkspaceEntry implements ObservableState {
             return "";
         }
         return switch (EditorCommonSettings.getTitleStyle()) {
-            case LONG -> " " + getDimmedHtml("- " + model.getDisplayName());
-            case SHORT -> " " + getDimmedHtml("[" + model.getShortName() + "]");
+            case LONG -> " " + GuiUtils.getDimmedHtml("- " + model.getDisplayName());
+            case SHORT -> " " + GuiUtils.getDimmedHtml("[" + model.getShortName() + "]");
             default -> "";
         };
-    }
-
-    private static String getDimmedHtml(String text) {
-        // Text colour taken a third of the way to the background, so it stays readable on any look and feel
-        Color foreground = UIManager.getColor("Label.foreground");
-        Color background = UIManager.getColor("Label.background");
-        Color color = (foreground == null) || (background == null) ? Color.GRAY
-                : ColorUtils.mix(foreground, foreground, background);
-
-        return "<font color='" + ColorUtils.getHexRGB(color) + "'>" + TextUtils.escapeHtml(text) + "</font>";
     }
 
     public String getFileName() {

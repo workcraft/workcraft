@@ -118,6 +118,8 @@ public class MainWindow extends JFrame {
     private PropertyEditorPanel propertyEditorPanel;
     private ToolControlsPanel toolControlsPanel;
     private WorkspacePanel workspacePanel;
+    // Set while showEditor brings an editor forward, so that selecting its tab does not take the keyboard focus
+    private boolean keepFocus = false;
 
     private float columnRatio = 0.87f;
     private final Map<String, Float> columnSplits = new HashMap<>();
@@ -873,6 +875,29 @@ public class MainWindow extends JFrame {
         return weDockableMap.containsKey(we);
     }
 
+    /**
+     * Brings the editor of the work forward and makes it the current one, leaving the keyboard focus where it is
+     * (e.g. in the Workspace panel); requestFocus also moves the focus into the editor.
+     */
+    public void showEditor(WorkspaceEntry we) {
+        EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
+        if (editorPanelDockable == null) {
+            return;
+        }
+        keepFocus = true;
+        try {
+            ContentPanel component = editorPanelDockable.getComponent();
+            if (component.getParent() instanceof JTabbedPane tabbedPane) {
+                tabbedPane.setSelectedComponent(component);
+            }
+            if (getEditor(editorPanelDockable) instanceof GraphEditorPanel editorPanel) {
+                requestFocus(editorPanel);
+            }
+        } finally {
+            keepFocus = false;
+        }
+    }
+
     public void requestFocus(WorkspaceEntry we) {
         EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
         if (editorPanelDockable != null) {
@@ -906,11 +931,13 @@ public class MainWindow extends JFrame {
             workspacePanel.setSelectedWork(we);
             Framework.getInstance().updateJavaScript(we);
         }
-        SwingUtilities.invokeLater(() -> {
-            if (currentEditor != null) {
-                currentEditor.requestFocus();
-            }
-        });
+        if (!keepFocus) {
+            SwingUtilities.invokeLater(() -> {
+                if (currentEditor != null) {
+                    currentEditor.requestFocus();
+                }
+            });
+        }
     }
 
     public void updateUtilityPanelDockableVisibility() {
@@ -1174,10 +1201,6 @@ public class MainWindow extends JFrame {
      */
     public void refreshEditorTitles() {
         refreshWorkspaceEntryTitles(new ArrayList<>(weDockableMap.keySet()));
-        // The works list shows the same labels, and dims the works without an editor
-        if (workspacePanel != null) {
-            workspacePanel.refresh();
-        }
     }
 
     public void refreshWorkspaceEntryTitle(WorkspaceEntry we) {
@@ -1192,6 +1215,10 @@ public class MainWindow extends JFrame {
                 editorPanelDockable.setTitle(title);
                 DockingUtils.updateHeader(editorPanelDockable);
             }
+        }
+        // The Workspace panel shows the same titles (e.g. with details set by a tool)
+        if (workspacePanel != null) {
+            workspacePanel.refreshTitles();
         }
     }
 
@@ -1365,7 +1392,8 @@ public class MainWindow extends JFrame {
             if (currentEditor != null) {
                 menu.setMenuForWorkspaceEntry(currentEditor.getWorkspaceEntry());
             }
-            refreshWorkspaceEntryTitles(weDockableMap.keySet());
+            // Also refreshes the works list, which shows the same titles
+            refreshEditorTitles();
             if (globalToolbar != null) {
                 globalToolbar.refreshToggles();
             }
