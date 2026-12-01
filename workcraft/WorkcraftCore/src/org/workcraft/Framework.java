@@ -731,7 +731,15 @@ public final class Framework {
      * Attaches a detached work to the workspace under the given path (without an editor), e.g. to show it.
      */
     public void attachWork(WorkspaceEntry we, Path<String> path) {
-        getWorkspace().attachWork(we, path);
+        attachWork(we, path, null);
+    }
+
+    /**
+     * Attaches a detached work under the given path (without an editor), shown as part of the parent work, e.g. a
+     * temporary work derived from it.
+     */
+    public void attachWork(WorkspaceEntry we, Path<String> path, WorkspaceEntry parent) {
+        getWorkspace().attachWork(we, path, parent);
         updateJavaScript(we);
     }
 

@@ -192,13 +192,23 @@ public class Workspace {
      * its path.
      */
     public void attachWork(WorkspaceEntry we, Path<String> path) {
+        attachWork(we, path, null);
+    }
+
+    /**
+     * As attachWork with a path, showing the work as part of the parent work (e.g. temporary works derived from
+     * it) for as long as both are loaded.
+     */
+    public void attachWork(WorkspaceEntry we, Path<String> path, WorkspaceEntry parent) {
         we.clearDetached();
+        we.setParentWork(parent);
         addWork(path, we);
     }
 
     public void removeWork(WorkspaceEntry we) {
         Path<String> path = getPath(we);
         openFiles.removeValue(we);
+        we.setParentWork(null);
         // A file opened from outside the workspace is mounted only while its work is loaded, as a leftover mount
         // would clutter the workspace and keep its name taken (so another file of that name would get a suffix)
         if (isTemporaryExternalMount(path)) {

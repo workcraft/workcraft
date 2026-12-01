@@ -18,6 +18,7 @@ import javax.swing.event.TreeWillExpandListener;
 import javax.swing.plaf.basic.BasicTreeUI;
 import javax.swing.tree.AbstractLayoutCache;
 import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.ExpandVetoException;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeNode;
@@ -110,7 +111,10 @@ public class WorkspaceView extends JTree {
             }
 
             @Override
-            public void treeWillCollapse(TreeExpansionEvent event) {
+            public void treeWillCollapse(TreeExpansionEvent event) throws ExpandVetoException {
+                if (isWorkNode(event.getPath().getLastPathComponent())) {
+                    throw new ExpandVetoException(event);
+                }
             }
         });
 
@@ -289,13 +293,12 @@ public class WorkspaceView extends JTree {
         try {
             workLabels = labels;
             rootNode.removeAllChildren();
-            for (WorkspaceEntry we : wes) {
-                rootNode.add(new DefaultMutableTreeNode(we, false));
-            }
+            addWorkNodes(rootNode, null, wes);
             for (LinkedDirectory linkedDirectory : linkedDirectories) {
                 rootNode.add(new DirectoryNode(linkedDirectory));
             }
             treeModel.reload();
+            expandWorkNodes(rootNode);
             expandObjects(rootNode, expandedObjects);
             if (wes.contains(selectedWork)) {
                 selectWork(selectedWork);
@@ -354,6 +357,32 @@ public class WorkspaceView extends JTree {
             }
         }
         return result;
+    }
+
+    // Works shown as part of another one go under its row; also when their parent is not loaded, at the top
+    private static void addWorkNodes(DefaultMutableTreeNode parentNode, WorkspaceEntry parent,
+            List<WorkspaceEntry> wes) {
+
+        for (WorkspaceEntry we : wes) {
+            WorkspaceEntry weParent = wes.contains(we.getParentWork()) ? we.getParentWork() : null;
+            if (weParent == parent) {
+                boolean hasChildren = wes.stream().anyMatch(child -> child.getParentWork() == we);
+                DefaultMutableTreeNode node = new DefaultMutableTreeNode(we, hasChildren);
+                parentNode.add(node);
+                addWorkNodes(node, we, wes);
+            }
+        }
+    }
+
+    // A work with parts always shows them: its row has no expand control, as works line up at the left edge
+    private void expandWorkNodes(DefaultMutableTreeNode parent) {
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            DefaultMutableTreeNode node = (DefaultMutableTreeNode) parent.getChildAt(i);
+            if (isWorkNode(node) && (node.getChildCount() > 0)) {
+                expandPath(new TreePath(node.getPath()));
+                expandWorkNodes(node);
+            }
+        }
     }
 
     private void selectWork(WorkspaceEntry we) {
@@ -489,6 +518,8 @@ public class WorkspaceView extends JTree {
         }
     }
 
+    private static final String BULLET = Character.toString(0x2022);
+
     /**
      * Lays out the works from the left edge, before the column of expand controls; no connecting lines, so the
      * works read as a list.
@@ -504,7 +535,9 @@ public class WorkspaceView extends JTree {
 
                     Rectangle result = super.getNodeDimensions(value, row, depth, expanded, size);
                     if ((result != null) && isWorkNode(value)) {
-                        result.x = 0;
+                        // Parts of a work are indented under it, with their marks below the start of its name
+                        int markWidth = tree.getFontMetrics(tree.getFont()).stringWidth(WorkspaceEntry.CHANGED_MARK);
+                        result.x = (depth - 1) * markWidth;
                     }
                     return result;
                 }
@@ -567,6 +600,7 @@ public class WorkspaceView extends JTree {
 
         private String mark = "";
         private int markX = 0;
+        private boolean bullet = false;
 
         WorkspaceCellRenderer() {
             // No focus box around the name inside the highlighted row
@@ -586,6 +620,7 @@ public class WorkspaceView extends JTree {
             }
             setFont(tree.getFont());
             mark = "";
+            bullet = false;
             // Directories and files keep their icons close to the expand controls
             int left = 0;
             Object object = ((DefaultMutableTreeNode) value).getUserObject();
@@ -604,7 +639,16 @@ public class WorkspaceView extends JTree {
                     if (WorkspaceView.this.getUI() instanceof WorkspaceTreeUI) {
                         // Names line up, leaving room for the mark right before them, as in the editor tab
                         FontMetrics metrics = getFontMetrics(getFont());
-                        left = SizeHelper.getCellHGap() + metrics.stringWidth(WorkspaceEntry.CHANGED_MARK);
+                        left = SizeHelper.getCellHGap();
+                        // Parts of a work are bulleted, which shows the extent of a long group at a glance
+                        bullet = ((DefaultMutableTreeNode) value).getLevel() > 1;
+                        if (bullet) {
+                            left += metrics.stringWidth(BULLET) + SizeHelper.getCellHGap();
+                        }
+                        // A temporary work is never marked, so it needs no room for the mark
+                        if (!we.isTemporary()) {
+                            left += metrics.stringWidth(WorkspaceEntry.CHANGED_MARK);
+                        }
                         mark = we.getTitleMark();
                         markX = left - metrics.stringWidth(mark);
                     } else {
@@ -632,10 +676,16 @@ public class WorkspaceView extends JTree {
         @Override
         public void paint(Graphics g) {
             super.paint(g);
+            g.setFont(getFont());
+            int baseline = getBaseline(getWidth(), getHeight());
+            if (bullet) {
+                Color foreground = getTextNonSelectionColor();
+                g.setColor(ColorUtils.mix(foreground, foreground, WorkspaceView.this.getBackground()));
+                g.drawString(BULLET, SizeHelper.getCellHGap(), baseline);
+            }
             if (!mark.isEmpty()) {
                 g.setColor(getForeground());
-                g.setFont(getFont());
-                g.drawString(mark, markX, getBaseline(getWidth(), getHeight()));
+                g.drawString(mark, markX, baseline);
             }
         }
 

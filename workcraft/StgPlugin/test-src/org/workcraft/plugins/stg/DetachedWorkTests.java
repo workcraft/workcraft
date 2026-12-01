@@ -125,4 +125,23 @@ class DetachedWorkTests {
         WorkspaceUtils.closeFileIfOpen(file);
     }
 
+    @Test
+    void attachWorkWithParentTest() throws DeserialisationException {
+        Framework framework = Framework.getInstance();
+        WorkspaceEntry parent = framework.loadWork(file, false);
+        WorkspaceEntry we = WorkspaceEntry.createDetached("part", parent.getModelEntry());
+        Assertions.assertNull(we.getParentWork());
+
+        org.workcraft.gui.workspace.Path<String> path = org.workcraft.gui.workspace.Path.append(
+                org.workcraft.gui.workspace.Path.root("parent"), "part");
+
+        framework.attachWork(we, path, parent);
+        Assertions.assertSame(parent, we.getParentWork());
+        Assertions.assertNull(parent.getParentWork());
+        // The link lasts only while the work is loaded
+        framework.closeWork(we);
+        Assertions.assertNull(we.getParentWork());
+        framework.closeWork(parent);
+    }
+
 }

@@ -49,6 +49,7 @@ public class WorkspaceEntry implements ObservableState {
     private Point2D pastePosition = null;
     private String details = null;
     private boolean temporary = false;
+    private WorkspaceEntry parentWork = null;
     private File detachedFile = null;
     private String detachedTitle = null;
 
@@ -72,6 +73,10 @@ public class WorkspaceEntry implements ObservableState {
 
     public boolean isChanged() {
         return changed;
+    }
+
+    public boolean isTemporary() {
+        return temporary;
     }
 
     public void setTemporary(boolean temporary) {
@@ -172,6 +177,18 @@ public class WorkspaceEntry implements ObservableState {
     }
 
     /**
+     * The work this one is shown as part of, e.g. the work that temporary works were derived from; null if none.
+     * Set when the work is attached (see Workspace.attachWork) and cleared when it is removed.
+     */
+    public WorkspaceEntry getParentWork() {
+        return parentWork;
+    }
+
+    void setParentWork(WorkspaceEntry value) {
+        parentWork = value;
+    }
+
+    /**
      * Saves a detached work into the file, which becomes its file (as Save As does for a work in the workspace).
      */
     public void saveDetached(File file) throws SerialisationException {
@@ -215,10 +232,11 @@ public class WorkspaceEntry implements ObservableState {
     }
 
     /**
-     * Mark before the title: an asterisk for a changed work, otherwise empty.
+     * Mark before the title: an asterisk for a changed work, otherwise empty. A temporary work is not meant to be
+     * saved, so its changes do not matter; its name is dimmed instead (see getHtmlDetailedLabel).
      */
     public String getTitleMark() {
-        return isChanged() ? CHANGED_MARK : "";
+        return (isChanged() && !temporary) ? CHANGED_MARK : "";
     }
 
     /**
@@ -234,12 +252,13 @@ public class WorkspaceEntry implements ObservableState {
     public String getHtmlDetailedLabel(String qualifier) {
         String suffix = getModelTypeSuffix();
         // File name rather than title, with a dimmed directory path telling apart works of the same file name
-        String label = TextUtils.escapeHtml(WorkspaceUtils.getLabelName(this));
+        // A temporary work is dimmed as a whole, rather than marked, so that details following the title stand out
+        String name = WorkspaceUtils.getLabelName(this);
+        String label = temporary ? GuiUtils.getDimmedHtml(name) : TextUtils.escapeHtml(name);
         if (qualifier != null) {
             label = GuiUtils.getDimmedHtml(qualifier + "/") + label;
         }
-        String formattedTitle = temporary ? "<i>" + label + "</i>" : label;
-        return formattedTitle + getDetails() + suffix;
+        return label + getDetails() + suffix;
     }
 
     private String getModelTypeSuffix() {
