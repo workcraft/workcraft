@@ -113,7 +113,9 @@ public class Workspace {
     }
 
     public void addMount(Path<String> path, File file, boolean temporary) {
-        final Path<String> wsPath = getPath(file);
+        // Mounts may overlap: a file is mounted on its own inside a linked directory (see mountWorkFile), and a
+        // directory may be linked inside or around another one; only linking the same directory twice is refused
+        final Path<String> wsPath = temporary ? null : getMountPath(file);
         if (wsPath != null) {
             throw new RuntimeException("Path already in the workspace: " + wsPath);
         }
@@ -182,12 +184,7 @@ public class Workspace {
      * then on the workspace is the only holder of its file.
      */
     public void attachWork(WorkspaceEntry we) {
-        File file = we.getDetachedFile();
-        Path<String> path = getPath(file);
-        if (path == null) {
-            path = tempMountExternalFile(file);
-        }
-        attachWork(we, path);
+        attachWork(we, mountWorkFile(we.getDetachedFile()));
     }
 
     /**
@@ -208,6 +205,19 @@ public class Workspace {
             removeMount(path);
         }
         fireEntryRemoved(we);
+    }
+
+    public List<Path<String>> getPermanentMountPaths() {
+        return new ArrayList<>(permanentMounts.keySet());
+    }
+
+    /**
+     * Removes a directory linked by the user. Loaded works do not depend on it, as their files are mounted on their
+     * own (see mountWorkFile).
+     */
+    public void removePermanentMount(Path<String> path) {
+        removeMount(path);
+        fireWorkspaceChanged();
     }
 
     private boolean isTemporaryExternalMount(Path<String> path) {
@@ -409,6 +419,31 @@ public class Workspace {
             }
         }
         return new MountTree(getBaseDir(), allMounts, Path.empty());
+    }
+
+    /**
+     * Path of a work file: its own mount under the external directory, added unless the file is mounted already. This
+     * holds also for files inside linked directories, so that works do not depend on the links.
+     */
+    public Path<String> mountWorkFile(File file) {
+        Path<String> path = getMountPath(file);
+        return (path != null) ? path : tempMountExternalFile(file);
+    }
+
+    /**
+     * Path of the mount of exactly this file or directory; null if it is only reachable through a mount of a
+     * directory containing it, or not at all (see getPath).
+     */
+    public Path<String> getMountPath(File file) {
+        File absoluteFile = file.getAbsoluteFile();
+        synchronized (mounts) {
+            for (Entry<Path<String>, File> mount : mounts.entrySet()) {
+                if (mount.getValue().equals(absoluteFile)) {
+                    return mount.getKey();
+                }
+            }
+        }
+        return null;
     }
 
     public Path<String> tempMountExternalFile(File file) {

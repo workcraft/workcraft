@@ -17,6 +17,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 class ExternalMountTests {
 
@@ -72,6 +73,64 @@ class ExternalMountTests {
         Assertions.assertEquals(1, workspace.getWorks().stream().filter(e -> e == we).count());
         framework.closeWork(we);
         Assertions.assertNull(workspace.getPath(otherFile));
+    }
+
+    @Test
+    void nestedLinkTest(@TempDir Path dir) throws IOException, URISyntaxException, DeserialisationException {
+        String workPath = PackageUtils.getPackagePath(getClass(), "celement.stg.work");
+        URL url = ClassLoader.getSystemClassLoader().getResource(workPath);
+        Path subDir = Files.createDirectories(dir.resolve("outer/inner"));
+        File file = Files.copy(Path.of(url.toURI()), subDir.resolve("external-nested.stg.work")).toFile();
+
+        Framework framework = Framework.getInstance();
+        Workspace workspace = framework.getWorkspace();
+        org.workcraft.gui.workspace.Path<String> outerPath = org.workcraft.gui.workspace.Path.root("nested-outer");
+        org.workcraft.gui.workspace.Path<String> innerPath = org.workcraft.gui.workspace.Path.root("nested-inner");
+
+        // A directory inside a linked one may be linked too, but the same directory only once
+        workspace.addMount(outerPath, dir.resolve("outer").toFile(), false);
+        workspace.addMount(innerPath, subDir.toFile(), false);
+        Assertions.assertTrue(workspace.getPermanentMountPaths().containsAll(List.of(outerPath, innerPath)));
+        Assertions.assertThrows(RuntimeException.class,
+                () -> workspace.addMount(org.workcraft.gui.workspace.Path.root("nested-again"), subDir.toFile(), false));
+
+        // A file in both is still opened as any other file
+        WorkspaceEntry we = framework.loadWork(file, false);
+        Assertions.assertEquals(org.workcraft.gui.workspace.Path.root(Workspace.EXTERNAL_PATH),
+                we.getWorkspacePath().getParent());
+
+        framework.closeWork(we);
+        workspace.removePermanentMount(innerPath);
+        workspace.removePermanentMount(outerPath);
+    }
+
+    @Test
+    void linkedFileMountedOnItsOwnTest(@TempDir Path dir)
+            throws IOException, URISyntaxException, DeserialisationException {
+
+        String workPath = PackageUtils.getPackagePath(getClass(), "celement.stg.work");
+        URL url = ClassLoader.getSystemClassLoader().getResource(workPath);
+        Path linkedDir = Files.createDirectories(dir.resolve("linked/sub"));
+        File file = Files.copy(Path.of(url.toURI()), linkedDir.resolve("external-linked.stg.work")).toFile();
+
+        Framework framework = Framework.getInstance();
+        Workspace workspace = framework.getWorkspace();
+        org.workcraft.gui.workspace.Path<String> linkPath = org.workcraft.gui.workspace.Path.root("external-linked");
+        workspace.addMount(linkPath, dir.resolve("linked").toFile(), false);
+
+        // A file from a linked directory is opened as any other file, so it does not depend on the link
+        WorkspaceEntry we = framework.loadWork(file, false);
+        org.workcraft.gui.workspace.Path<String> workspacePath = we.getWorkspacePath();
+        Assertions.assertEquals(org.workcraft.gui.workspace.Path.root(Workspace.EXTERNAL_PATH),
+                workspacePath.getParent());
+
+        Assertions.assertEquals(we, workspace.getWork(file));
+        workspace.removePermanentMount(linkPath);
+        Assertions.assertFalse(workspace.getPermanentMountPaths().contains(linkPath));
+        Assertions.assertEquals(workspacePath, we.getWorkspacePath());
+        Assertions.assertEquals(file.getAbsoluteFile(), workspace.getFile(we).getAbsoluteFile());
+        framework.closeWork(we);
+        Assertions.assertNull(workspace.getPath(file));
     }
 
 }

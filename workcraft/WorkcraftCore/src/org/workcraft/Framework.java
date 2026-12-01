@@ -690,10 +690,7 @@ public final class Framework {
         }
         ModelEntry me = WorkUtils.loadModel(file);
         if (me != null) {
-            Path<String> path = getWorkspace().getPath(file);
-            if (path == null) {
-                path = getWorkspace().tempMountExternalFile(file);
-            }
+            Path<String> path = getWorkspace().mountWorkFile(file);
             we = createWork(me, path, open, false);
             Collection<Resource> resources = WorkUtils.loadResources(file);
             resources.forEach(we::addResource);
@@ -801,10 +798,7 @@ public final class Framework {
             we.saveDetached(file);
             return;
         }
-        Path<String> wsTo = workspace.getPath(file);
-        if (wsTo == null) {
-            wsTo = workspace.tempMountExternalFile(file);
-        }
+        Path<String> wsTo = workspace.mountWorkFile(file);
         if (!wsFrom.equals(wsTo)) {
             try {
                 workspace.moveEntry(wsFrom, wsTo);
