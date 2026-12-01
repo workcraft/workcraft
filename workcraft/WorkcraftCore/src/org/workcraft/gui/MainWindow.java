@@ -869,6 +869,10 @@ public class MainWindow extends JFrame {
         }
     }
 
+    public boolean hasEditor(WorkspaceEntry we) {
+        return weDockableMap.containsKey(we);
+    }
+
     public void requestFocus(WorkspaceEntry we) {
         EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
         if (editorPanelDockable != null) {
@@ -899,6 +903,7 @@ public class MainWindow extends JFrame {
 
             WorkspaceEntry we = currentEditor.getWorkspaceEntry();
             menu.setMenuForWorkspaceEntry(we);
+            workspacePanel.setSelectedWork(we);
             Framework.getInstance().updateJavaScript(we);
         }
         SwingUtilities.invokeLater(() -> {
@@ -1169,6 +1174,10 @@ public class MainWindow extends JFrame {
      */
     public void refreshEditorTitles() {
         refreshWorkspaceEntryTitles(new ArrayList<>(weDockableMap.keySet()));
+        // The works list shows the same labels, and dims the works without an editor
+        if (workspacePanel != null) {
+            workspacePanel.refresh();
+        }
     }
 
     public void refreshWorkspaceEntryTitle(WorkspaceEntry we) {

@@ -2,14 +2,10 @@ package org.workcraft.gui.panels;
 
 import org.workcraft.Framework;
 import org.workcraft.exceptions.OperationCancelledException;
-import org.workcraft.gui.MainWindow;
-import org.workcraft.gui.trees.TreeWindow;
 import org.workcraft.gui.workspace.Path;
-import org.workcraft.gui.workspace.WorkspaceTreeDecorator;
 import org.workcraft.utils.DialogUtils;
 import org.workcraft.utils.FileUtils;
 import org.workcraft.workspace.FileFilters;
-import org.workcraft.workspace.Workspace;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import javax.swing.*;
@@ -20,34 +16,14 @@ public class WorkspacePanel extends JPanel {
 
     private static final String DIALOG_SAVE_WORKSPACE_AS = "Save workspace as...";
 
-    private final TreeWindow<Path<String>> workspaceTree;
+    private final WorkspaceWorkList workList;
 
     public WorkspacePanel() {
         super();
-        Framework framework = Framework.getInstance();
-        Workspace workspace = framework.getWorkspace();
-        MainWindow mainWindow = framework.getMainWindow();
-
-        workspaceTree = new TreeWindow<>(workspace.getTree(),
-                new WorkspaceTreeDecorator(workspace),
-                new WorkspacePopupProvider(this),
-                path -> {
-                    WorkspaceEntry we = workspace.getWork(path);
-                    if (we == null) {
-                        File file = workspace.getFile(path);
-                        if ((file != null) && file.isFile() && file.exists()) {
-                            mainWindow.openWork(file);
-                        }
-                    } else {
-                        mainWindow.getOrCreateEditor(we);
-                    }
-                });
-
-        workspaceTree.setAutoExpand(true);
+        workList = new WorkspaceWorkList();
         JScrollPane scrollPane = new JScrollPane();
         scrollPane.getVerticalScrollBar().setUnitIncrement(8);
-
-        scrollPane.setViewportView(workspaceTree);
+        scrollPane.setViewportView(workList);
 
         setLayout(new BorderLayout());
         this.add(scrollPane, BorderLayout.CENTER);
@@ -122,15 +98,19 @@ public class WorkspacePanel extends JPanel {
     }
 
     public void refresh() {
-        workspaceTree.refresh();
+        workList.refresh();
+    }
+
+    public void setSelectedWork(WorkspaceEntry we) {
+        workList.setSelectedWork(we);
     }
 
     public void pauseUpdates() {
-        workspaceTree.pauseUpdates();
+        // The works list coalesces its updates; to be removed with the pause API
     }
 
     public void resumeUpdates() {
-        workspaceTree.resumeUpdates();
+        // The works list coalesces its updates; to be removed with the pause API
     }
 
 }

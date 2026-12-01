@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 
 public abstract class AbstractTaskManager implements TaskManager {
@@ -16,6 +17,7 @@ public abstract class AbstractTaskManager implements TaskManager {
     private static final ThreadLocal<WorkspaceEntry> CURRENT_WORK = new ThreadLocal<>();
 
     private final List<WorkMonitor<?>> workMonitors = new ArrayList<>();
+    private final List<Runnable> busyWorksListeners = new CopyOnWriteArrayList<>();
 
     public static class TaskObserverList extends ArrayList<TaskMonitor> implements TaskMonitor {
         @Override
@@ -106,6 +108,11 @@ public abstract class AbstractTaskManager implements TaskManager {
     }
 
     @Override
+    public final void addBusyWorksListener(Runnable listener) {
+        busyWorksListeners.add(listener);
+    }
+
+    @Override
     public final void cancelTasks(WorkspaceEntry we) {
         synchronized (workMonitors) {
             for (WorkMonitor<?> workMonitor : workMonitors) {
@@ -121,6 +128,7 @@ public abstract class AbstractTaskManager implements TaskManager {
         synchronized (workMonitors) {
             workMonitors.add(workMonitor);
         }
+        busyWorksListeners.forEach(Runnable::run);
         return workMonitor;
     }
 
@@ -128,6 +136,7 @@ public abstract class AbstractTaskManager implements TaskManager {
         synchronized (workMonitors) {
             workMonitors.remove(workMonitor);
         }
+        busyWorksListeners.forEach(Runnable::run);
     }
 
     public abstract <T> Result<? extends T> rawExecute(Task<T> task, String description, ProgressMonitor<? super T> observer);

@@ -80,7 +80,7 @@ public class WorkspacePopupProvider implements TreePopupProvider<Path<String>> {
         }
     }
 
-    private static void addWorkMenuItems(WorkspaceEntry we, JPopupMenu popup) {
+    static void addWorkMenuItems(WorkspaceEntry we, JPopupMenu popup) {
         ModelEntry me = we.getModelEntry();
         String displayName = me.getModel().getDisplayName();
         String title = me.getModel().getTitle();
@@ -111,7 +111,7 @@ public class WorkspacePopupProvider implements TreePopupProvider<Path<String>> {
         popup.add(mnExport);
     }
 
-    private static void addCommandMenus(WorkspaceEntry we, JPopupMenu popup) {
+    static void addCommandMenus(WorkspaceEntry we, JPopupMenu popup) {
         List<Command> applicableVisibleCommands = CommandUtils.getApplicableVisibleCommands(we);
         List<String> orderedCategoryNames = CommandUtils.getOrderedCategoryNames(applicableVisibleCommands);
         if (!orderedCategoryNames.isEmpty()) {

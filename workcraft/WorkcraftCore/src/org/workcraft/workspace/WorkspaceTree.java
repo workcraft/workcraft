@@ -18,7 +18,7 @@ public class WorkspaceTree implements TreeSource<Path<String>> {
     @Override
     public void addListener(final TreeListener<Path<String>> treeListener) {
         workspace.addListener(wrapListeners.computeIfAbsent(treeListener,
-                l -> new WorkspaceListener(this, l)));
+                l -> new TreeWorkspaceListener(Path.root(getRoot()), l)));
     }
 
     @Override
@@ -74,6 +74,44 @@ public class WorkspaceTree implements TreeSource<Path<String>> {
             result = Path.append(result, n);
         }
         return result;
+    }
+
+    // Any change of the workspace restructures the whole tree
+    private static final class TreeWorkspaceListener extends WorkspaceListener {
+
+        private final Path<Path<String>> rootPath;
+        private final TreeListener<Path<String>> treeListener;
+
+        TreeWorkspaceListener(Path<Path<String>> rootPath, TreeListener<Path<String>> treeListener) {
+            this.rootPath = rootPath;
+            this.treeListener = treeListener;
+        }
+
+        @Override
+        public void entryAdded(WorkspaceEntry we) {
+            treeListener.restructured(rootPath);
+        }
+
+        @Override
+        public void entryChanged(WorkspaceEntry we) {
+            treeListener.restructured(rootPath);
+        }
+
+        @Override
+        public void entryRemoved(WorkspaceEntry we) {
+            treeListener.restructured(rootPath);
+        }
+
+        @Override
+        public void workspaceSaved() {
+            treeListener.restructured(rootPath);
+        }
+
+        @Override
+        public void workspaceLoaded() {
+            treeListener.restructured(rootPath);
+        }
+
     }
 
 }

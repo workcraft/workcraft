@@ -22,6 +22,11 @@ public interface TaskManager {
     Collection<WorkspaceEntry> getBusyWorks();
 
     /**
+     * Adds a listener called, on any thread, whenever a task using a work starts or finishes.
+     */
+    void addBusyWorksListener(Runnable listener);
+
+    /**
      * Requests cancellation of the tasks using the given work; their monitors then get a CANCEL result.
      */
     void cancelTasks(WorkspaceEntry we);
