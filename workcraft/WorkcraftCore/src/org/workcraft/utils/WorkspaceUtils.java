@@ -3,8 +3,6 @@ package org.workcraft.utils;
 import org.workcraft.Framework;
 import org.workcraft.dom.Model;
 import org.workcraft.exceptions.DeserialisationException;
-import org.workcraft.gui.MainWindow;
-import org.workcraft.gui.panels.WorkspacePanel;
 import org.workcraft.gui.workspace.Path;
 import org.workcraft.workspace.FileFilters;
 import org.workcraft.workspace.ModelEntry;
@@ -64,30 +62,6 @@ public class WorkspaceUtils {
             result = me.getAs(cls);
         }
         return result;
-    }
-
-    /**
-     * Pause updates of the workspace view while works are loaded, saved and closed in a sequence (e.g. by a task),
-     * so that it does not flicker. Each call must be paired with {@link #resumeWorkspaceViewUpdates()}, e.g. in a
-     * finally block.
-     */
-    public static void pauseWorkspaceViewUpdates() {
-        WorkspacePanel workspaceView = getWorkspaceView();
-        if (workspaceView != null) {
-            workspaceView.pauseUpdates();
-        }
-    }
-
-    public static void resumeWorkspaceViewUpdates() {
-        WorkspacePanel workspaceView = getWorkspaceView();
-        if (workspaceView != null) {
-            workspaceView.resumeUpdates();
-        }
-    }
-
-    private static WorkspacePanel getWorkspaceView() {
-        MainWindow mainWindow = Framework.getInstance().getMainWindow();
-        return (mainWindow == null) ? null : mainWindow.getWorkspacePanel();
     }
 
     /**

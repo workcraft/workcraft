@@ -842,10 +842,6 @@ public class MainWindow extends JFrame {
     }
 
     public void createWork() {
-        createWork(Path.empty());
-    }
-
-    public void createWork(Path<String> directory) {
         CreateWorkDialog dialog = new CreateWorkDialog(this);
         if (dialog.reveal()) {
             ModelDescriptor md = dialog.getSelectedModel();
@@ -863,7 +859,7 @@ public class MainWindow extends JFrame {
                 VisualModel visualModel = vmd.create(mathModel);
                 ModelEntry me = new ModelEntry(md, visualModel);
                 final Framework framework = Framework.getInstance();
-                WorkspaceEntry we = framework.createWork(me, directory, null);
+                WorkspaceEntry we = framework.createWork(me, Path.empty(), null);
                 we.setChanged(false);
             } catch (VisualModelInstantiationException e) {
                 DialogUtils.showError(e.getMessage());

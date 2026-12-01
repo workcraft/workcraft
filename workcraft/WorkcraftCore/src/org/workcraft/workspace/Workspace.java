@@ -29,7 +29,6 @@ public class Workspace {
     private final Map<Path<String>, File> permanentMounts = new HashMap<>();
     private final LinkedTwoWayMap<Path<String>, WorkspaceEntry> openFiles = new LinkedTwoWayMap<>();
     private final List<WorkspaceListener> workspaceListeners = new ArrayList<>();
-    private final WorkspaceTree workspaceTree;
 
     public Workspace() {
         try {
@@ -44,11 +43,6 @@ public class Workspace {
             throw new RuntimeException(e);
         }
         addMount(Path.empty(), getBaseDir(), true);
-        workspaceTree = new WorkspaceTree(this);
-    }
-
-    public WorkspaceTree getTree() {
-        return workspaceTree;
     }
 
     private File getBaseDir() {
@@ -414,23 +408,6 @@ public class Workspace {
         }
     }
 
-    public MountTree getRoot() {
-        Map<Path<String>, File> allMounts;
-        synchronized (mounts) {
-            allMounts = new HashMap<>(mounts);
-        }
-        for (WorkspaceEntry we : new HashSet<>(openFiles.values())) {
-            final File file = getFile(we.getWorkspacePath());
-            if (!file.exists()) {
-                Path<String> key = openFiles.getKey(we);
-                if (key != null) {
-                    allMounts.put(key, file);
-                }
-            }
-        }
-        return new MountTree(getBaseDir(), allMounts, Path.empty());
-    }
-
     /**
      * Path of a work file: its own mount under the external directory, added unless the file is mounted already. This
      * holds also for files inside linked directories, so that works do not depend on the links.
@@ -508,14 +485,6 @@ public class Workspace {
         }
         LogUtils.logInfo(msg);
         fireWorkspaceChanged();
-    }
-
-    public MountTree getMountTree(Path<String> path) {
-        MountTree result = getRoot();
-        for (String s : Path.getPath(path)) {
-            result = result.getSubtree(s);
-        }
-        return result;
     }
 
     public WorkspaceEntry getWork(File file) {

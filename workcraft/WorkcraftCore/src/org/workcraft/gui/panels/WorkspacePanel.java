@@ -107,24 +107,12 @@ public class WorkspacePanel extends JPanel {
         throw new OperationCancelledException();
     }
 
-    public void refresh() {
-        workspaceView.refresh();
-    }
-
     public void refreshTitles() {
         workspaceView.refreshTitles();
     }
 
     public void setSelectedWork(WorkspaceEntry we) {
         workspaceView.setSelectedWork(we);
-    }
-
-    public void pauseUpdates() {
-        // The view coalesces its updates; to be removed with the pause API
-    }
-
-    public void resumeUpdates() {
-        // The view coalesces its updates; to be removed with the pause API
     }
 
 }
