@@ -61,6 +61,7 @@ import java.awt.geom.AffineTransform;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class MainWindow extends JFrame {
 
@@ -94,6 +95,7 @@ public class MainWindow extends JFrame {
     public static final String TITLE_PLACEHOLDER = "";
     private static final String PREFIX_DOCUMENT = "Document";
     private static final String TITLE_CLOSE_WORK = "Close work";
+    private static final String QUESTION_CANCEL_TASKS_AND_CLOSE = "Cancel them and close?";
     private static final String SYMBOL_INFO = Character.toString((char) 0x2709);
     private static final String SYMBOL_PROBLEM = Character.toString((char) 0x26A0);
 
@@ -116,6 +118,8 @@ public class MainWindow extends JFrame {
     private PropertyEditorPanel propertyEditorPanel;
     private ToolControlsPanel toolControlsPanel;
     private WorkspacePanel workspacePanel;
+    // Set while showEditor brings an editor forward, so that selecting its tab does not take the keyboard focus
+    private boolean keepFocus = false;
 
     private float columnRatio = 0.87f;
     private final Map<String, Float> columnSplits = new HashMap<>();
@@ -245,6 +249,7 @@ public class MainWindow extends JFrame {
             editorPanelDockable = DockingUtils.createEditorDockable(editorPanel, title, firstEditorPanelDockable, persistentID);
         }
         weDockableMap.put(we, editorPanelDockable);
+        refreshEditorTitles();
         requestFocus(editorPanel);
         setWorkActionsEnabledness(true);
         // Refresh bounding boxes of all model components, so connections are clipped correctly
@@ -385,8 +390,9 @@ public class MainWindow extends JFrame {
             // Switch to default tool in case there were captured mementos
             Toolbox toolbox = getToolbox(we);
             toolbox.selectDefaultTool();
-            // Prompt to save changes if necessary
+            // Ask about running tasks and unsaved changes if necessary
             if (promptSave) {
+                confirmCancellingTasksOrCancel(Collections.singleton(we), QUESTION_CANCEL_TASKS_AND_CLOSE);
                 saveChangedWorkOrCancel(we);
             }
             // Un-maximise the editor panel
@@ -394,12 +400,12 @@ public class MainWindow extends JFrame {
                 togglePanelDockableMaximized(editorPanelDockable);
             }
             EditorPanelDockable removedEditorPanelDockable = weDockableMap.remove(we);
-            // Close the work if it has no associated dockables, or clear listeners otherwise
-            if (removedEditorPanelDockable == null) {
-                Framework.getInstance().closeWork(we);
-            } else {
+            if (removedEditorPanelDockable != null) {
                 removedEditorPanelDockable.clearTabListeners();
             }
+            // A work is loaded only while it has an editor; a No to saving discards
+            Framework.getInstance().closeWork(we);
+            refreshEditorTitles();
             // Remove commands menu and update property editor panel
             if (currentEditor == editor) {
                 menu.setCommandsMenus(null);
@@ -684,6 +690,24 @@ public class MainWindow extends JFrame {
         syncUtilityPanelDockableVisibility(workspaceDockable);
     }
 
+    // The returned busy works are not cancelled yet; detached works are not asked about, as the user cannot see them
+    private Collection<WorkspaceEntry> confirmCancellingTasksOrCancel(Collection<WorkspaceEntry> candidates,
+            String question) throws OperationCancelledException {
+
+        Collection<WorkspaceEntry> wes = Framework.getInstance().getTaskManager().getBusyWorks().stream()
+                .filter(we -> (we.getWorkspacePath() != null) && candidates.contains(we))
+                .toList();
+
+        if (!wes.isEmpty()) {
+            String titles = wes.stream().map(we -> "'" + we.getTitle() + "'").collect(Collectors.joining(", "));
+            String message = "Tasks are still running on " + titles + ".";
+            if (!DialogUtils.showConfirmWarning(message, question, TITLE_WORKCRAFT, false)) {
+                throw new OperationCancelledException();
+            }
+        }
+        return wes;
+    }
+
     private void syncUtilityPanelDockableVisibility(UtilityPanelDockable utilityPanelDockable) {
         boolean docked = isDocked(utilityPanelDockable);
         utilityPanelDockable.setClosed(!docked);
@@ -691,20 +715,19 @@ public class MainWindow extends JFrame {
     }
 
     public void shutdown() throws OperationCancelledException {
-        closeAllEditorPanelDockables();
+        // Ask before the save prompts, but cancel the tasks only once nothing can abort the exit
+        TaskManager taskManager = Framework.getInstance().getTaskManager();
+        Collection<WorkspaceEntry> busyWes = confirmCancellingTasksOrCancel(taskManager.getBusyWorks(),
+                "Cancel them and exit?");
+
+        Workspace workspace = Framework.getInstance().getWorkspace();
+        // Works without an open editor would be lost too, so offer to save all of them
+        saveChangedWorksOrCancel(workspace.getWorks());
+        closeEditorPanelDockables();
         if (!weDockableMap.isEmpty()) {
             throw new OperationCancelledException();
         }
-
-        Workspace workspace = Framework.getInstance().getWorkspace();
-        if (workspace.isChanged() && !workspace.isTemporary()) {
-            String message = "Current workspace has unsaved changes.\n" + "Save before closing?";
-            switch (DialogUtils.showYesNoCancel(message, TITLE_CLOSE_WORK)) {
-                case JOptionPane.YES_OPTION -> workspacePanel.saveWorkspace();
-                case JOptionPane.NO_OPTION -> { }
-                default -> throw new OperationCancelledException();
-            }
-        }
+        busyWes.forEach(taskManager::cancelTasks);
         saveWindowGeometryToConfig();
         saveToolbarParametersToConfig();
         // Capture the window layout while the dock tree is still fully attached and visible.
@@ -810,10 +833,6 @@ public class MainWindow extends JFrame {
     }
 
     public void createWork() {
-        createWork(Path.empty());
-    }
-
-    public void createWork(Path<String> directory) {
         CreateWorkDialog dialog = new CreateWorkDialog(this);
         if (dialog.reveal()) {
             ModelDescriptor md = dialog.getSelectedModel();
@@ -831,11 +850,38 @@ public class MainWindow extends JFrame {
                 VisualModel visualModel = vmd.create(mathModel);
                 ModelEntry me = new ModelEntry(md, visualModel);
                 final Framework framework = Framework.getInstance();
-                WorkspaceEntry we = framework.createWork(me, directory, null);
+                WorkspaceEntry we = framework.createWork(me, Path.empty(), null);
                 we.setChanged(false);
             } catch (VisualModelInstantiationException e) {
                 DialogUtils.showError(e.getMessage());
             }
+        }
+    }
+
+    public boolean hasEditor(WorkspaceEntry we) {
+        return weDockableMap.containsKey(we);
+    }
+
+    /**
+     * Brings the editor of the work forward and makes it the current one, leaving the keyboard focus where it is
+     * (e.g. in the Workspace panel); requestFocus also moves the focus into the editor.
+     */
+    public void showEditor(WorkspaceEntry we) {
+        EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
+        if (editorPanelDockable == null) {
+            return;
+        }
+        keepFocus = true;
+        try {
+            ContentPanel component = editorPanelDockable.getComponent();
+            if (component.getParent() instanceof JTabbedPane tabbedPane) {
+                tabbedPane.setSelectedComponent(component);
+            }
+            if (getEditor(editorPanelDockable) instanceof GraphEditorPanel editorPanel) {
+                requestFocus(editorPanel);
+            }
+        } finally {
+            keepFocus = false;
         }
     }
 
@@ -869,13 +915,16 @@ public class MainWindow extends JFrame {
 
             WorkspaceEntry we = currentEditor.getWorkspaceEntry();
             menu.setMenuForWorkspaceEntry(we);
+            workspacePanel.setSelectedWork(we);
             Framework.getInstance().updateJavaScript(we);
         }
-        SwingUtilities.invokeLater(() -> {
-            if (currentEditor != null) {
-                currentEditor.requestFocus();
-            }
-        });
+        if (!keepFocus) {
+            SwingUtilities.invokeLater(() -> {
+                if (currentEditor != null) {
+                    currentEditor.requestFocus();
+                }
+            });
+        }
     }
 
     public void updateUtilityPanelDockableVisibility() {
@@ -1051,7 +1100,11 @@ public class MainWindow extends JFrame {
         }
     }
     public void saveChangedWorksOrCancel() throws OperationCancelledException {
-        Collection<WorkspaceEntry> wes = weDockableMap.keySet().stream().filter(WorkspaceEntry::isChanged).toList();
+        saveChangedWorksOrCancel(weDockableMap.keySet());
+    }
+
+    private void saveChangedWorksOrCancel(Collection<WorkspaceEntry> candidates) throws OperationCancelledException {
+        Collection<WorkspaceEntry> wes = candidates.stream().filter(WorkspaceEntry::isChanged).toList();
         if (wes.size() == 1) {
             WorkspaceEntry we = wes.iterator().next();
             saveChangedWorkOrCancel(we);
@@ -1129,6 +1182,14 @@ public class MainWindow extends JFrame {
         }
     }
 
+    /**
+     * Refresh the titles of all editors, e.g. when a work is opened, closed or saved under another name, as this may
+     * change the labels of other works with the same file name.
+     */
+    public void refreshEditorTitles() {
+        refreshWorkspaceEntryTitles(new ArrayList<>(weDockableMap.keySet()));
+    }
+
     public void refreshWorkspaceEntryTitle(WorkspaceEntry we) {
         refreshWorkspaceEntryTitles(Collections.singleton(we));
     }
@@ -1141,6 +1202,10 @@ public class MainWindow extends JFrame {
                 editorPanelDockable.setTitle(title);
                 DockingUtils.updateHeader(editorPanelDockable);
             }
+        }
+        // The Workspace panel shows the same titles (e.g. with details set by a tool)
+        if (workspacePanel != null) {
+            workspacePanel.refreshTitles();
         }
     }
 
@@ -1182,27 +1247,53 @@ public class MainWindow extends JFrame {
 
     public void closeAllEditorPanelDockables() {
         try {
+            confirmCancellingTasksOrCancel(weDockableMap.keySet(), QUESTION_CANCEL_TASKS_AND_CLOSE);
             saveChangedWorksOrCancel();
-            Set<EditorPanelDockable> editorPanelDockables = new HashSet<>(weDockableMap.values());
-            for (EditorPanelDockable editorPanelDockable : editorPanelDockables) {
-                if (DockingManager.isMaximized(editorPanelDockable)) {
-                    togglePanelDockableMaximized(editorPanelDockable);
-                }
-            }
-            for (EditorPanelDockable editorPanelDockable : editorPanelDockables) {
-                try {
-                    closeEditorPanelDockable(editorPanelDockable, false);
-                } catch (ClassCastException ignored) {
-                    // FIXME: Flexdock may throw ClassCast exception when closing Workcraft.
-                }
-            }
+            // Unticked works are discarded, as their editors close without asking
+            closeEditorPanelDockables();
         } catch (OperationCancelledException ignored) {
             // Operation cancelled by the user
         }
     }
 
+    private void closeEditorPanelDockables() {
+        Set<EditorPanelDockable> editorPanelDockables = new HashSet<>(weDockableMap.values());
+        for (EditorPanelDockable editorPanelDockable : editorPanelDockables) {
+            if (DockingManager.isMaximized(editorPanelDockable)) {
+                togglePanelDockableMaximized(editorPanelDockable);
+            }
+        }
+        for (EditorPanelDockable editorPanelDockable : editorPanelDockables) {
+            try {
+                closeEditorPanelDockable(editorPanelDockable, false);
+            } catch (ClassCastException ignored) {
+                // FIXME: Flexdock may throw ClassCast exception when closing Workcraft.
+            }
+        }
+    }
+
     public void closeEditor(WorkspaceEntry we) {
-        closeEditorPanelDockable(weDockableMap.get(we), true);
+        closeEditor(we, true);
+    }
+
+    /**
+     * Close the editor of the work, which unloads it. When prompting, the user is asked about its running tasks and
+     * unsaved changes, also for a work without an editor (e.g. closed in the workspace panel); otherwise changes are
+     * discarded and tasks are cancelled.
+     */
+    public void closeEditor(WorkspaceEntry we, boolean prompt) {
+        EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
+        if (editorPanelDockable != null) {
+            closeEditorPanelDockable(editorPanelDockable, prompt);
+        } else if (prompt && (we != null) && (we.getWorkspacePath() != null)) {
+            try {
+                confirmCancellingTasksOrCancel(Collections.singleton(we), QUESTION_CANCEL_TASKS_AND_CLOSE);
+                saveChangedWorkOrCancel(we);
+                Framework.getInstance().closeWork(we);
+            } catch (OperationCancelledException ignored) {
+                // Operation cancelled by the user
+            }
+        }
     }
 
     public void undo() {
@@ -1288,7 +1379,8 @@ public class MainWindow extends JFrame {
             if (currentEditor != null) {
                 menu.setMenuForWorkspaceEntry(currentEditor.getWorkspaceEntry());
             }
-            refreshWorkspaceEntryTitles(weDockableMap.keySet());
+            // Also refreshes the works list, which shows the same titles
+            refreshEditorTitles();
             if (globalToolbar != null) {
                 globalToolbar.refreshToggles();
             }

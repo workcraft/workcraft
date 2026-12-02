@@ -8,6 +8,7 @@ import org.workcraft.dom.visual.VisualModelTransformer;
 import org.workcraft.dom.visual.VisualNode;
 import org.workcraft.dom.visual.VisualTransformableNode;
 import org.workcraft.exceptions.DeserialisationException;
+import org.workcraft.exceptions.SerialisationException;
 import org.workcraft.gui.MainWindow;
 import org.workcraft.gui.MainWindowActions;
 import org.workcraft.gui.tools.GraphEditor;
@@ -15,15 +16,20 @@ import org.workcraft.gui.workspace.Path;
 import org.workcraft.observation.*;
 import org.workcraft.plugins.builtin.settings.EditorCommonSettings;
 import org.workcraft.utils.DialogUtils;
+import org.workcraft.utils.GuiUtils;
 import org.workcraft.utils.Hierarchy;
+import org.workcraft.utils.TextUtils;
 import org.workcraft.utils.WorkUtils;
+import org.workcraft.utils.WorkspaceUtils;
 
 import java.awt.geom.Point2D;
+import java.io.File;
 import java.util.*;
 
 public class WorkspaceEntry implements ObservableState {
 
     private static final Point2D DEFAULT_PASTE_OFFSET = new Point2D.Double(1.0, 1.0);
+    public static final String CHANGED_MARK = "*";
 
     private final Map<String, Resource> resources = new HashMap<>();
     private ModelEntry modelEntry = null;
@@ -43,6 +49,9 @@ public class WorkspaceEntry implements ObservableState {
     private Point2D pastePosition = null;
     private String details = null;
     private boolean temporary = false;
+    private WorkspaceEntry parentWork = null;
+    private File detachedFile = null;
+    private String detachedTitle = null;
 
     public void setChanged(boolean changed) {
         if (this.changed != changed) {
@@ -50,18 +59,24 @@ public class WorkspaceEntry implements ObservableState {
             if (!changed) {
                 savedMemento = null;
             }
-            Framework framework = Framework.getInstance();
-            Workspace workspace = framework.getWorkspace();
-            workspace.fireEntryChanged(this);
-            MainWindow mainWindow = framework.getMainWindow();
-            if (mainWindow != null) {
-                mainWindow.refreshWorkspaceEntryTitle(this);
+            // A work that is not in the workspace has nothing to show there
+            if (getWorkspacePath() != null) {
+                Framework framework = Framework.getInstance();
+                framework.getWorkspace().fireEntryChanged(this);
+                MainWindow mainWindow = framework.getMainWindow();
+                if (mainWindow != null) {
+                    mainWindow.refreshWorkspaceEntryTitle(this);
+                }
             }
         }
     }
 
     public boolean isChanged() {
         return changed;
+    }
+
+    public boolean isTemporary() {
+        return temporary;
     }
 
     public void setTemporary(boolean temporary) {
@@ -122,12 +137,77 @@ public class WorkspaceEntry implements ObservableState {
         return getModelEntry().getModel().getTitle();
     }
 
+    /**
+     * Work that is not added to the workspace, e.g. to read or update a file without showing it. Its title and file
+     * come from the given file, and it is unchanged until edited. It can be attached later by Workspace.attachWork.
+     */
+    public static WorkspaceEntry createDetached(File file, ModelEntry modelEntry, Collection<Resource> resources) {
+        WorkspaceEntry result = new WorkspaceEntry();
+        result.detachedFile = file;
+        result.setModelEntry(modelEntry);
+        resources.forEach(result::addResource);
+        result.changed = false;
+        return result;
+    }
+
+    /**
+     * Work without a file that is not added to the workspace, e.g. a model derived from others for the time of a
+     * task. It has the given title and is unchanged until edited. It can be attached later under a workspace path by
+     * Workspace.attachWork.
+     */
+    public static WorkspaceEntry createDetached(String title, ModelEntry modelEntry) {
+        WorkspaceEntry result = new WorkspaceEntry();
+        result.detachedTitle = title;
+        result.setModelEntry(modelEntry);
+        result.changed = false;
+        return result;
+    }
+
+    /**
+     * File of a detached work, or null for a work in the workspace, whose file is held by the workspace only (and for
+     * a detached work without a file).
+     */
+    public File getDetachedFile() {
+        return detachedFile;
+    }
+
+    void clearDetached() {
+        detachedFile = null;
+        detachedTitle = null;
+    }
+
+    /**
+     * The work this one is shown as part of, e.g. the work that temporary works were derived from; null if none.
+     * Set when the work is attached (see Workspace.attachWork) and cleared when it is removed.
+     */
+    public WorkspaceEntry getParentWork() {
+        return parentWork;
+    }
+
+    void setParentWork(WorkspaceEntry value) {
+        parentWork = value;
+    }
+
+    /**
+     * Saves a detached work into the file, which becomes its file (as Save As does for a work in the workspace).
+     */
+    public void saveDetached(File file) throws SerialisationException {
+        if (getWorkspacePath() != null) {
+            throw new IllegalStateException("Work '" + getTitle() + "' is in the workspace, which holds its file");
+        }
+        WorkUtils.saveModel(modelEntry, getResources(), file);
+        detachedFile = file;
+        setChanged(false);
+    }
+
     public String getTitle() {
         Path<String> workspacePath = getWorkspacePath();
-        if (workspacePath == null) {
+        String node = (workspacePath != null) ? workspacePath.getNode()
+                : (detachedFile != null) ? detachedFile.getName() : detachedTitle;
+
+        if (node == null) {
             return null;
         }
-        String node = workspacePath.getNode();
         int extensionIndex = node.lastIndexOf(FileFilters.DOCUMENT_EXTENSION);
         if (extensionIndex < 0) {
             return node;
@@ -148,10 +228,37 @@ public class WorkspaceEntry implements ObservableState {
     }
 
     public String getHtmlDetailedTitle() {
-        String prefix = isChanged() ? "*" : "";
+        return "<html>" + getTitleMark() + getHtmlDetailedLabel() + "</html>";
+    }
+
+    /**
+     * Mark before the title: an asterisk for a changed work, otherwise empty. A temporary work is not meant to be
+     * saved, so its changes do not matter; its name is dimmed instead (see getHtmlDetailedLabel).
+     */
+    public String getTitleMark() {
+        return (isChanged() && !temporary) ? CHANGED_MARK : "";
+    }
+
+    /**
+     * The detailed title without the mark and the html tags, for views that show the mark apart.
+     */
+    public String getHtmlDetailedLabel() {
+        return getHtmlDetailedLabel(WorkspaceUtils.getLabelQualifier(this));
+    }
+
+    /**
+     * As getHtmlDetailedLabel, with the label qualifier found already (see WorkspaceUtils.getLabelQualifiers).
+     */
+    public String getHtmlDetailedLabel(String qualifier) {
         String suffix = getModelTypeSuffix();
-        String formattedTitle = temporary ? "<i>" + getTitle() + "</i>" : getTitle();
-        return "<html>" + prefix + formattedTitle + getDetails() + suffix + "</html>";
+        // File name rather than title, with a dimmed directory path telling apart works of the same file name
+        // A temporary work is dimmed as a whole, rather than marked, so that details following the title stand out
+        String name = WorkspaceUtils.getLabelName(this);
+        String label = temporary ? GuiUtils.getDimmedHtml(name) : TextUtils.escapeHtml(name);
+        if (qualifier != null) {
+            label = GuiUtils.getDimmedHtml(qualifier + "/") + label;
+        }
+        return label + getDetails() + suffix;
     }
 
     private String getModelTypeSuffix() {
@@ -160,8 +267,8 @@ public class WorkspaceEntry implements ObservableState {
             return "";
         }
         return switch (EditorCommonSettings.getTitleStyle()) {
-            case LONG -> " - " + model.getDisplayName();
-            case SHORT -> " [" + model.getShortName() + "]";
+            case LONG -> " " + GuiUtils.getDimmedHtml("- " + model.getDisplayName());
+            case SHORT -> " " + GuiUtils.getDimmedHtml("[" + model.getShortName() + "]");
             default -> "";
         };
     }

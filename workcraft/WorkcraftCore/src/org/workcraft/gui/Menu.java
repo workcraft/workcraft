@@ -91,25 +91,6 @@ public class Menu extends JMenuBar {
 
         mnFile.addSeparator();
 
-        // FIXME: Workspace functionality is not working yet.
-/*
-        ActionMenuItem miNewWorkspace = new ActionMenuItem(WorkspaceWindowActions.NEW_WORKSPACE_AS_ACTION);
-        mnFile.add(miNewWorkspace);
-
-        ActionMenuItem miOpenWorkspace = new ActionMenuItem(WorkspaceWindowActions.OPEN_WORKSPACE_ACTION);
-        mnFile.add(miOpenWorkspace);
-
-        ActionMenuItem miAddFiles = new ActionMenuItem(WorkspaceWindowActions.ADD_FILES_TO_WORKSPACE_ACTION);
-        mnFile.add(miAddFiles);
-
-        ActionMenuItem miSaveWorkspace = new ActionMenuItem(WorkspaceWindowActions.SAVE_WORKSPACE_ACTION);
-        mnFile.add(miSaveWorkspace);
-
-        ActionMenuItem miSaveWorkspaceAs = new ActionMenuItem(WorkspaceWindowActions.SAVE_WORKSPACE_AS_ACTION);
-        mnFile.add(miSaveWorkspaceAs);
-
-        mnFile.addSeparator();
-*/
         ActionMenuItem miExit = new ActionMenuItem(MainWindowActions.EXIT_ACTION);
         mnFile.add(miExit);
     }

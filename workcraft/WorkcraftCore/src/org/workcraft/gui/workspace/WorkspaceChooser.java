@@ -1,133 +1,166 @@
 package org.workcraft.gui.workspace;
 
-import org.workcraft.gui.trees.FilteredTreeSource;
-import org.workcraft.gui.trees.TreeWindow;
-import org.workcraft.gui.trees.TreeWindow.CheckBoxMode;
-import org.workcraft.types.Func;
+import org.workcraft.Framework;
 import org.workcraft.utils.GuiUtils;
-import org.workcraft.workspace.Workspace;
+import org.workcraft.utils.WorkspaceUtils;
+import org.workcraft.workspace.WorkspaceEntry;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.*;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
+/**
+ * The loaded works accepted by the filter, each with a check box, labelled and sorted as in the Workspace panel. The
+ * search field hides the unchecked works whose names do not contain the given text.
+ */
 public class WorkspaceChooser extends JPanel {
-    private final Func<Path<String>, Boolean> filter;
-    private final TreeWindow<Path<String>> tree;
-    private final FilteredTreeSource<Path<String>> filteredSource;
+
+    private final List<WorkspaceEntry> works = new ArrayList<>();
+    private final Map<WorkspaceEntry, String> labels = new HashMap<>();
+    private final Set<WorkspaceEntry> checkedWorks = new HashSet<>();
+    private final DefaultListModel<WorkspaceEntry> listModel = new DefaultListModel<>();
+    private final JList<WorkspaceEntry> list = new JList<>(listModel);
     private final JTextField nameFilter = new JTextField();
     private final JPanel searchPanel = GuiUtils.createLabeledComponent(nameFilter, "Search: ");
 
-    public WorkspaceChooser(Workspace workspace, Func<Path<String>, Boolean> filter) {
+    public WorkspaceChooser(Predicate<WorkspaceEntry> filter) {
         super();
-        this.filter = filter;
         setLayout(GuiUtils.createBorderLayout());
         setBorder(GuiUtils.getEmptyBorder());
 
-        String tipText = "Hide unselected items that do not contain the given substring";
+        Map<WorkspaceEntry, String> qualifiers = WorkspaceUtils.getLabelQualifiers();
+        for (WorkspaceEntry we : Framework.getInstance().getWorkspace().getWorks()) {
+            if (filter.test(we)) {
+                works.add(we);
+                labels.put(we, "<html>" + we.getTitleMark() + we.getHtmlDetailedLabel(qualifiers.get(we)) + "</html>");
+            }
+        }
+        WorkspaceUtils.sortByLabel(works, qualifiers);
+
+        String tipText = "Hide unchecked works whose names do not contain the given text";
         searchPanel.setToolTipText(tipText);
         nameFilter.setToolTipText(tipText);
         nameFilter.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void removeUpdate(DocumentEvent e) {
-                updateFilter();
+                updateList();
             }
 
             @Override
             public void insertUpdate(DocumentEvent e) {
-                updateFilter();
+                updateList();
             }
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                updateFilter();
+                updateList();
             }
         });
 
-        filteredSource = new FilteredTreeSource<>(workspace.getTree(), filter);
-        filteredSource.setFilter(filter);
-        tree = new TreeWindow<>(filteredSource, new WorkspaceTreeDecorator(workspace), null, null);
-        tree.setAutoExpand(true);
-        expand(filteredSource.getRoot());
+        list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        list.setCellRenderer(new CheckBoxCellRenderer());
+        list.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent event) {
+                int index = list.locationToIndex(event.getPoint());
+                if (SwingUtilities.isLeftMouseButton(event) && (index >= 0)
+                        && list.getCellBounds(index, index).contains(event.getPoint())) {
 
-        JScrollPane scrollPane = new JScrollPane();
-        scrollPane.setViewportView(tree);
+                    toggle(listModel.get(index));
+                }
+            }
+        });
 
+        list.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent event) {
+                if ((event.getKeyCode() == KeyEvent.VK_SPACE) && (list.getSelectedValue() != null)) {
+                    toggle(list.getSelectedValue());
+                }
+            }
+        });
+
+        JScrollPane scrollPane = new JScrollPane(list);
         JButton toggleButton = new JButton("Toggle selection");
         toggleButton.addActionListener(e -> {
-            Set<Path<String>> checkedNodes = new HashSet<>(getCheckedNodes());
-            for (Path<String> node : getLeaves()) {
-                if (isFiltered(node)) {
-                    tree.setChecked(node, !checkedNodes.contains(node));
-                }
+            for (int i = 0; i < listModel.size(); i++) {
+                toggle(listModel.get(i));
             }
         });
 
         add(searchPanel, BorderLayout.NORTH);
         add(scrollPane, BorderLayout.CENTER);
         add(toggleButton, BorderLayout.SOUTH);
+        updateList();
     }
 
-    public void setCheckBoxMode(CheckBoxMode mode) {
-        tree.setCheckBoxMode(mode);
-    }
-
-    public void setFileterVisibility(boolean value) {
+    public void setFilterVisibility(boolean value) {
         searchPanel.setVisible(value);
     }
 
-    private void expand(Path<String> node) {
-        if (filteredSource.isLeaf(node)) {
-            if (filter.eval(node)) {
-                tree.makeVisible(filteredSource.getPath(node));
-            }
-        } else {
-            for (Path<String> childNode : filteredSource.getChildren(node)) {
-                expand(childNode);
-            }
-        }
-    }
-
-    private void updateFilter() {
-        filteredSource.setFilter(this::isFiltered);
-        expand(filteredSource.getRoot());
-    }
-
-    private boolean isFiltered(Path<String> arg) {
-        return (filter.eval(arg) && arg.getNode().contains(nameFilter.getText()))
-                || getCheckedNodes().contains(arg);
-    }
-
-    public void setChecked(Path<String> node, boolean value) {
-        if (filteredSource.isLeaf(node)) {
-            if (filter.eval(node)) {
-                tree.setChecked(node, value);
-            }
-        }
-    }
-
-    public Set<Path<String>> getCheckedNodes() {
-        return tree.getCheckedNodes();
-    }
-
-
-    private Set<Path<String>> getLeaves() {
-        return getLeaves(filteredSource.getRoot());
-    }
-
-    private Set<Path<String>> getLeaves(Path<String> node) {
-        Set<Path<String>> result = new HashSet<>();
-        for (Path<String> childNode : filteredSource.getChildren(node)) {
-            if (filteredSource.isLeaf(childNode)) {
-                result.add(childNode);
+    /**
+     * Checks or unchecks the work, if the filter accepts it.
+     */
+    public void setChecked(WorkspaceEntry we, boolean value) {
+        if (works.contains(we)) {
+            if (value) {
+                checkedWorks.add(we);
             } else {
-                result.addAll(getLeaves(childNode));
+                checkedWorks.remove(we);
+            }
+            list.repaint();
+        }
+    }
+
+    /**
+     * The checked works, in the order shown.
+     */
+    public List<WorkspaceEntry> getCheckedWorks() {
+        return works.stream().filter(checkedWorks::contains).toList();
+    }
+
+    private void toggle(WorkspaceEntry we) {
+        setChecked(we, !checkedWorks.contains(we));
+    }
+
+    private void updateList() {
+        String text = nameFilter.getText().toLowerCase(Locale.ROOT);
+        listModel.clear();
+        for (WorkspaceEntry we : works) {
+            String name = WorkspaceUtils.getLabelName(we).toLowerCase(Locale.ROOT);
+            if (checkedWorks.contains(we) || name.contains(text)) {
+                listModel.addElement(we);
             }
         }
-        return result;
+    }
+
+    private final class CheckBoxCellRenderer extends JCheckBox implements ListCellRenderer<WorkspaceEntry> {
+
+        @Override
+        public Component getListCellRendererComponent(JList<? extends WorkspaceEntry> list, WorkspaceEntry we,
+                int index, boolean isSelected, boolean cellHasFocus) {
+
+            setText(labels.get(we));
+            setSelected(checkedWorks.contains(we));
+            setFont(list.getFont());
+            setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
+            setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
+            return this;
+        }
+
     }
 
 }

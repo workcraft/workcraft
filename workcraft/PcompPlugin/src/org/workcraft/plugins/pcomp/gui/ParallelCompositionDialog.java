@@ -3,8 +3,6 @@ package org.workcraft.plugins.pcomp.gui;
 import org.workcraft.Framework;
 import org.workcraft.exceptions.NotSupportedException;
 import org.workcraft.gui.dialogs.ModalDialog;
-import org.workcraft.gui.trees.TreeWindow;
-import org.workcraft.gui.workspace.Path;
 import org.workcraft.gui.workspace.WorkspaceChooser;
 import org.workcraft.plugins.pcomp.PcompSettings;
 import org.workcraft.plugins.pcomp.tasks.PcompParameters;
@@ -15,7 +13,7 @@ import org.workcraft.workspace.WorkspaceEntry;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.Set;
+import java.util.List;
 
 public class ParallelCompositionDialog extends ModalDialog<Void> {
 
@@ -32,7 +30,7 @@ public class ParallelCompositionDialog extends ModalDialog<Void> {
         // Check all works in the workspace
         Workspace workspace = Framework.getInstance().getWorkspace();
         for (WorkspaceEntry we : workspace.getWorks()) {
-            stgChooser.setChecked(we.getWorkspacePath(), true);
+            stgChooser.setChecked(we, true);
         }
         // Set minimal size before reducing to screen dimension
         setMinimumSize(new Dimension(300, 300));
@@ -41,10 +39,8 @@ public class ParallelCompositionDialog extends ModalDialog<Void> {
 
     @Override
     public JPanel createContentPanel() {
-        Workspace workspace = Framework.getInstance().getWorkspace();
-        stgChooser = new WorkspaceChooser(workspace, new StgWorkspaceFilter());
+        stgChooser = new WorkspaceChooser(new StgWorkspaceFilter());
         stgChooser.setBorder(GuiUtils.getTitledBorder("Source STGs"));
-        stgChooser.setCheckBoxMode(TreeWindow.CheckBoxMode.LEAF);
 
         JPanel signalPanel = new JPanel(GuiUtils.createNogapFlowLayout());
         signalPanel.setBorder(GuiUtils.getTitledBorder("Conversion of shared signals"));
@@ -87,8 +83,8 @@ public class ParallelCompositionDialog extends ModalDialog<Void> {
         return result;
     }
 
-    public Set<Path<String>> getSourcePaths() {
-        return stgChooser.getCheckedNodes();
+    public List<WorkspaceEntry> getSourceWorks() {
+        return stgChooser.getCheckedWorks();
     }
 
     public PcompParameters getPcompParameters() {

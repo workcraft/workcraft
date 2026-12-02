@@ -690,16 +690,57 @@ public final class Framework {
         }
         ModelEntry me = WorkUtils.loadModel(file);
         if (me != null) {
-            Path<String> path = getWorkspace().getPath(file);
-            if (path == null) {
-                path = getWorkspace().tempMountExternalFile(file);
-            }
+            Path<String> path = getWorkspace().mountWorkFile(file);
             we = createWork(me, path, open, false);
             Collection<Resource> resources = WorkUtils.loadResources(file);
             resources.forEach(we::addResource);
         }
         updateJavaScript(we);
         return we;
+    }
+
+    /**
+     * Loads the file into a detached work (see WorkspaceEntry.createDetached), which is not added to the workspace.
+     * An already loaded work of the file is not used (its model is copied). Any failure to load is reported as
+     * DeserialisationException.
+     */
+    public WorkspaceEntry loadDetachedWork(File file) throws DeserialisationException {
+        ModelEntry me;
+        Collection<Resource> resources;
+        try {
+            me = WorkUtils.loadModel(file);
+            resources = WorkUtils.loadResources(file);
+        } catch (RuntimeException e) {
+            throw new DeserialisationException(e);
+        }
+        if (me == null) {
+            throw new DeserialisationException("Cannot read model from work file '" + file.getAbsolutePath() + "'");
+        }
+        return WorkspaceEntry.createDetached(file, createVisualIfAbsent(me), resources);
+    }
+
+    /**
+     * Attaches a detached work to the workspace (without an editor), e.g. for the user to save its changes.
+     */
+    public void attachWork(WorkspaceEntry we) {
+        getWorkspace().attachWork(we);
+        updateJavaScript(we);
+    }
+
+    /**
+     * Attaches a detached work to the workspace under the given path (without an editor), e.g. to show it.
+     */
+    public void attachWork(WorkspaceEntry we, Path<String> path) {
+        attachWork(we, path, null);
+    }
+
+    /**
+     * Attaches a detached work under the given path (without an editor), shown as part of the parent work, e.g. a
+     * temporary work derived from it.
+     */
+    public void attachWork(WorkspaceEntry we, Path<String> path, WorkspaceEntry parent) {
+        getWorkspace().attachWork(we, path, parent);
+        updateJavaScript(we);
     }
 
     public void openWorkEditor(WorkspaceEntry we) {
@@ -722,11 +763,17 @@ public final class Framework {
      */
     @SuppressWarnings("unused")
     public void closeWork(WorkspaceEntry we) {
-        if ((we != null) && (mainWindow != null)) {
-            we.setChanged(false);
-            mainWindow.closeEditor(we);
+        if (we == null) {
+            return;
         }
-        if (we != null) {
+        // Results of running tasks must not be applied to a closed work
+        taskManager.cancelTasks(we);
+        if (mainWindow != null) {
+            // Without asking: changes are discarded and tasks are cancelled
+            mainWindow.closeEditor(we, false);
+        }
+        // Closing the editor may have unloaded the work already
+        if (we.getWorkspacePath() != null) {
             workspace.removeWork(we);
         }
     }
@@ -754,10 +801,12 @@ public final class Framework {
     public void saveWork(WorkspaceEntry we, File file) throws SerialisationException {
         if (we == null) return;
         Path<String> wsFrom = we.getWorkspacePath();
-        Path<String> wsTo = workspace.getPath(file);
-        if (wsTo == null) {
-            wsTo = workspace.tempMountExternalFile(file);
+        if (wsFrom == null) {
+            // A detached work is saved without adding it to the workspace
+            we.saveDetached(file);
+            return;
         }
+        Path<String> wsTo = workspace.mountWorkFile(file);
         if (!wsFrom.equals(wsTo)) {
             try {
                 workspace.moveEntry(wsFrom, wsTo);
@@ -769,7 +818,8 @@ public final class Framework {
 
         we.setChanged(false);
         if (mainWindow != null) {
-            mainWindow.refreshWorkspaceEntryTitle(we);
+            // Saving under another name may change the labels of other works too
+            mainWindow.refreshEditorTitles();
         }
     }
 

@@ -245,6 +245,19 @@ public class GuiUtils {
         return new FlowLayout(FlowLayout.LEFT, 0, 0);
     }
 
+    /**
+     * The text as HTML in a dimmed colour: the label text colour a third of the way to the background, so it stays
+     * readable on any look and feel.
+     */
+    public static String getDimmedHtml(String text) {
+        Color foreground = UIManager.getColor("Label.foreground");
+        Color background = UIManager.getColor("Label.background");
+        Color color = (foreground == null) || (background == null) ? Color.GRAY
+                : ColorUtils.mix(foreground, foreground, background);
+
+        return "<font color='" + ColorUtils.getHexRGB(color) + "'>" + TextUtils.escapeHtml(text) + "</font>";
+    }
+
     public static BorderLayout createBorderLayout() {
         return new BorderLayout(SizeHelper.getLayoutHGap(), SizeHelper.getLayoutVGap());
     }

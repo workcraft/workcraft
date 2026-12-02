@@ -17,19 +17,22 @@ import java.io.File;
 import java.io.IOException;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class Workspace {
 
     public static final String EXTERNAL_PATH = "!External";
 
-    private boolean temporary = true;
-    private boolean changed = false;
-    private File workspaceFile;
+    // Works are loaded, created and closed on task threads while the GUI reads them, so the mounts and the open
+    // files are only used under this lock; listeners are called after releasing it, so they may call back
+    private final Object lock = new Object();
     private final Map<Path<String>, File> mounts = new HashMap<>();
     private final Map<Path<String>, File> permanentMounts = new HashMap<>();
     private final LinkedTwoWayMap<Path<String>, WorkspaceEntry> openFiles = new LinkedTwoWayMap<>();
-    private final List<WorkspaceListener> workspaceListeners = new ArrayList<>();
-    private final WorkspaceTree workspaceTree;
+    private final List<WorkspaceListener> workspaceListeners = new CopyOnWriteArrayList<>();
+    private volatile boolean temporary = true;
+    private volatile boolean changed = false;
+    private volatile File workspaceFile;
 
     public Workspace() {
         try {
@@ -44,11 +47,6 @@ public class Workspace {
             throw new RuntimeException(e);
         }
         addMount(Path.empty(), getBaseDir(), true);
-        workspaceTree = new WorkspaceTree(this);
-    }
-
-    public WorkspaceTree getTree() {
-        return workspaceTree;
     }
 
     private File getBaseDir() {
@@ -57,7 +55,10 @@ public class Workspace {
 
     public File getFile(Path<String> wsPath) {
         List<String> names = Path.getPath(wsPath);
-        MountTree current = getHardMountsRoot();
+        MountTree current;
+        synchronized (lock) {
+            current = new MountTree(getBaseDir(), mounts, Path.empty());
+        }
         for (String name : names) {
             current = current.getSubtree(name);
         }
@@ -65,27 +66,31 @@ public class Workspace {
     }
 
     public File getFile(WorkspaceEntry we) {
-        return getFile(getPath(we));
+        if (we == null) {
+            return null;
+        }
+        synchronized (lock) {
+            Path<String> path = openFiles.getKey(we);
+            // Not in the workspace: the file of a detached work, not the workspace directory (the empty path)
+            return (path == null) ? we.getDetachedFile() : getFile(path);
+        }
     }
 
     public Path<String> getPath(File file) {
-        Entry<Path<String>, File> bestMount = null;
+        Path<String> bestPath = null;
         Path<String> bestRel = null;
-        synchronized (mounts) {
+        synchronized (lock) {
             for (Entry<Path<String>, File> e : mounts.entrySet()) {
                 Path<String> relative = getRelative(e.getValue(), file);
                 if ((relative != null) && ((bestRel == null)
                         || (Path.getPath(relative).size() < Path.getPath(bestRel).size()))) {
 
                     bestRel = relative;
-                    bestMount = e;
+                    bestPath = e.getKey();
                 }
             }
         }
-        if (bestMount == null) {
-            return null;
-        }
-        return Path.combine(bestMount.getKey(), bestRel);
+        return (bestPath == null) ? null : Path.combine(bestPath, bestRel);
     }
 
     private Path<String> getRelative(File ancestor, File descendant) {
@@ -108,13 +113,20 @@ public class Workspace {
     }
 
     public void addMount(Path<String> path, File file, boolean temporary) {
-        final Path<String> wsPath = getPath(file);
+        synchronized (lock) {
+            addMountLocked(path, file, temporary);
+        }
+        fireWorkspaceChanged();
+    }
+
+    private void addMountLocked(Path<String> path, File file, boolean temporary) {
+        // Mounts may overlap: a file is mounted on its own inside a linked directory (see mountWorkFile), and a
+        // directory may be linked inside or around another one; only linking the same directory twice is refused
+        final Path<String> wsPath = temporary ? null : getMountPath(file);
         if (wsPath != null) {
             throw new RuntimeException("Path already in the workspace: " + wsPath);
         }
-        synchronized (mounts) {
-            mounts.put(path, file.getAbsoluteFile());
-        }
+        mounts.put(path, file.getAbsoluteFile());
         if (!temporary) {
             final Path<String> relative = getRelative(getBaseDir(), file);
             if (relative != null) {
@@ -122,14 +134,13 @@ public class Workspace {
             }
             permanentMounts.put(path, file);
         }
-        fireWorkspaceChanged();
     }
 
     public void removeMount(Path<String> path) {
-        synchronized (mounts) {
+        synchronized (lock) {
             mounts.remove(path);
+            permanentMounts.remove(path);
         }
-        permanentMounts.remove(path);
     }
 
     public void fireWorkspaceChanged() {
@@ -139,6 +150,10 @@ public class Workspace {
         }
     }
 
+    /**
+     * A free path for a work in the directory, suffixing the name if it is taken. The path is claimed only when a
+     * mount or a work is added there, so callers that may race do both under the lock (see mountWorkFile).
+     */
     public Path<String> createWorkPath(Path<String> dir, String desiredName) {
         if ((desiredName == null) || desiredName.isEmpty()) {
             desiredName = "Untitled";
@@ -154,31 +169,92 @@ public class Workspace {
             name = desiredName.substring(0, dotIndex);
             ext = desiredName.substring(dotIndex + 1);
         }
-        Path<String> path = Path.append(dir, desiredName);
-        while (!isFreePath(path)) {
-            path = Path.append(dir, name + ' ' + i++ + (ext == null ? "" : '.' + ext));
+        synchronized (lock) {
+            Path<String> path = Path.append(dir, desiredName);
+            while (!isFreePath(path)) {
+                path = Path.append(dir, name + ' ' + i++ + (ext == null ? "" : '.' + ext));
+            }
+            return path;
         }
-        return path;
     }
 
     private boolean isFreePath(Path<String> path) {
-        synchronized (mounts) {
-            return !mounts.containsKey(path) && !openFiles.containsKey(path) && !getFile(path).exists();
-        }
+        return !mounts.containsKey(path) && !openFiles.containsKey(path) && !getFile(path).exists();
     }
 
     public void addWork(Path<String> path, WorkspaceEntry we) {
-        openFiles.put(path, we);
+        synchronized (lock) {
+            openFiles.put(path, we);
+        }
         fireEntryAdded(we);
     }
 
+    /**
+     * Attaches a detached work (see WorkspaceEntry.createDetached) under the path of its file, without an editor. From
+     * then on the workspace is the only holder of its file.
+     */
+    public void attachWork(WorkspaceEntry we) {
+        attachWork(we, mountWorkFile(we.getDetachedFile()));
+    }
+
+    /**
+     * Attaches a detached work under the given (free) path, e.g. one without a file. From then on the workspace holds
+     * its path.
+     */
+    public void attachWork(WorkspaceEntry we, Path<String> path) {
+        attachWork(we, path, null);
+    }
+
+    /**
+     * As attachWork with a path, showing the work as part of the parent work (e.g. temporary works derived from
+     * it) for as long as both are loaded.
+     */
+    public void attachWork(WorkspaceEntry we, Path<String> path, WorkspaceEntry parent) {
+        we.clearDetached();
+        we.setParentWork(parent);
+        addWork(path, we);
+    }
+
     public void removeWork(WorkspaceEntry we) {
-        openFiles.removeValue(we);
+        synchronized (lock) {
+            Path<String> path = openFiles.getKey(we);
+            openFiles.removeValue(we);
+            we.setParentWork(null);
+            // A file opened from outside the workspace is mounted only while its work is loaded, as a leftover mount
+            // would clutter the workspace and keep its name taken (so another file of that name would get a suffix)
+            if (isTemporaryExternalMount(path)) {
+                mounts.remove(path);
+            }
+        }
         fireEntryRemoved(we);
     }
 
+    public List<Path<String>> getPermanentMountPaths() {
+        synchronized (lock) {
+            return new ArrayList<>(permanentMounts.keySet());
+        }
+    }
+
+    /**
+     * Removes a directory linked by the user. Loaded works do not depend on it, as their files are mounted on their
+     * own (see mountWorkFile).
+     */
+    public void removePermanentMount(Path<String> path) {
+        removeMount(path);
+        fireWorkspaceChanged();
+    }
+
+    private boolean isTemporaryExternalMount(Path<String> path) {
+        if ((path == null) || !Path.root(EXTERNAL_PATH).equals(path.getParent())) {
+            return false;
+        }
+        return mounts.containsKey(path) && !permanentMounts.containsKey(path);
+    }
+
     public List<WorkspaceEntry> getWorks() {
-        return new ArrayList<>(openFiles.values());
+        synchronized (lock) {
+            return new ArrayList<>(openFiles.values());
+        }
     }
 
     /**
@@ -232,13 +308,13 @@ public class Workspace {
     }
 
     public void clear() {
-        if (!openFiles.isEmpty()) {
-            throw new RuntimeException("Current Workspace has some open files. Must close them before loading.");
-        }
-        synchronized (mounts) {
+        synchronized (lock) {
+            if (!openFiles.isEmpty()) {
+                throw new RuntimeException("Current Workspace has some open files. Must close them before loading.");
+            }
             mounts.clear();
+            permanentMounts.clear();
         }
-        permanentMounts.clear();
         fireWorkspaceChanged();
     }
 
@@ -270,12 +346,13 @@ public class Workspace {
     }
 
     private void setWorkspaceFile(File file) {
-        workspaceFile = file;
-        Path<String> empty = Path.empty();
-        synchronized (mounts) {
+        synchronized (lock) {
+            workspaceFile = file;
+            Path<String> empty = Path.empty();
             mounts.remove(empty);
+            addMountLocked(empty, getBaseDir(), temporary);
         }
-        addMount(empty, getBaseDir(), temporary);
+        fireWorkspaceChanged();
     }
 
     private void writeWorkspaceFile(File file) {
@@ -293,7 +370,11 @@ public class Workspace {
         Element root = doc.createElement("workcraft-workspace");
         doc.appendChild(root);
 
-        for (Entry<Path<String>, File> mountEntry : permanentMounts.entrySet()) {
+        Map<Path<String>, File> mountsToWrite;
+        synchronized (lock) {
+            mountsToWrite = new HashMap<>(permanentMounts);
+        }
+        for (Entry<Path<String>, File> mountEntry : mountsToWrite.entrySet()) {
             Element e = doc.createElement("mount");
             e.setAttribute("mountPoint", mountEntry.getKey().toString());
             e.setAttribute("filePath", mountEntry.getValue().getPath());
@@ -346,32 +427,52 @@ public class Workspace {
         this.temporary = temporary;
     }
 
-    private MountTree getHardMountsRoot() {
-        synchronized (mounts) {
-            return new MountTree(getBaseDir(), mounts, Path.empty());
+    /**
+     * Path of a work file: its own mount under the external directory, added unless the file is mounted already. This
+     * holds also for files inside linked directories, so that works do not depend on the links.
+     */
+    public Path<String> mountWorkFile(File file) {
+        Path<String> path;
+        synchronized (lock) {
+            path = getMountPath(file);
+            if (path != null) {
+                return path;
+            }
+            path = mountExternalFileLocked(file);
         }
+        fireWorkspaceChanged();
+        return path;
     }
 
-    public MountTree getRoot() {
-        Map<Path<String>, File> allMounts;
-        synchronized (mounts) {
-            allMounts = new HashMap<>(mounts);
-        }
-        for (WorkspaceEntry we : new HashSet<>(openFiles.values())) {
-            final File file = getFile(we.getWorkspacePath());
-            if (!file.exists()) {
-                Path<String> key = openFiles.getKey(we);
-                if (key != null) {
-                    allMounts.put(key, file);
+    /**
+     * Path of the mount of exactly this file or directory; null if it is only reachable through a mount of a
+     * directory containing it, or not at all (see getPath).
+     */
+    public Path<String> getMountPath(File file) {
+        File absoluteFile = file.getAbsoluteFile();
+        synchronized (lock) {
+            for (Entry<Path<String>, File> mount : mounts.entrySet()) {
+                if (mount.getValue().equals(absoluteFile)) {
+                    return mount.getKey();
                 }
             }
         }
-        return new MountTree(getBaseDir(), allMounts, Path.empty());
+        return null;
     }
 
     public Path<String> tempMountExternalFile(File file) {
-        final Path<String> path = createWorkPath(Path.root(EXTERNAL_PATH), file.getName());
-        addMount(path, file, true);
+        Path<String> path;
+        synchronized (lock) {
+            path = mountExternalFileLocked(file);
+        }
+        fireWorkspaceChanged();
+        return path;
+    }
+
+    // Finding a free path and mounting there in one go, so that two threads cannot take the same path
+    private Path<String> mountExternalFileLocked(File file) {
+        Path<String> path = createWorkPath(Path.root(EXTERNAL_PATH), file.getName());
+        addMountLocked(path, file, true);
         return path;
     }
 
@@ -381,22 +482,27 @@ public class Workspace {
         if (fileFrom.exists()) {
             FileUtils.moveFile(fileFrom, fileTo);
         }
-        moveEntry(from, to);
-        synchronized (mounts) {
-            File mountFrom = mounts.get(from);
-            if (mountFrom != null) {
-                mounts.remove(from);
-                final File perm = permanentMounts.get(from);
-                mounts.put(to, mountFrom);
-                if (perm != null) {
-                    permanentMounts.remove(from);
-                    permanentMounts.put(to, perm);
-                }
+        moveEntryLocked(from, to);
+        File mountFrom = mounts.get(from);
+        if (mountFrom != null) {
+            mounts.remove(from);
+            final File perm = permanentMounts.get(from);
+            mounts.put(to, mountFrom);
+            if (perm != null) {
+                permanentMounts.remove(from);
+                permanentMounts.put(to, perm);
             }
         }
     }
 
     public void moveEntry(Path<String> from, Path<String> to) throws IOException {
+        synchronized (lock) {
+            moveEntryLocked(from, to);
+        }
+        fireWorkspaceChanged();
+    }
+
+    private void moveEntryLocked(Path<String> from, Path<String> to) throws IOException {
         final WorkspaceEntry openFileTo = openFiles.getValue(to);
         if (openFileTo != null) {
             final File toDelete = getFile(openFileTo);
@@ -414,25 +520,24 @@ public class Workspace {
             msg += " and the open file path is corrected.";
             openFiles.removeKey(from);
             openFiles.put(to, openFileFrom);
+            // As on closing the work, the mount of a file opened from outside the workspace is not left behind
+            if (isTemporaryExternalMount(from)) {
+                mounts.remove(from);
+            }
         }
         LogUtils.logInfo(msg);
-        fireWorkspaceChanged();
-    }
-
-    public MountTree getMountTree(Path<String> path) {
-        MountTree result = getRoot();
-        for (String s : Path.getPath(path)) {
-            result = result.getSubtree(s);
-        }
-        return result;
     }
 
     public WorkspaceEntry getWork(File file) {
-        return getWork(getPath(file));
+        synchronized (lock) {
+            return getWork(getPath(file));
+        }
     }
 
     public WorkspaceEntry getWork(Path<String> path) {
-        return openFiles.getValue(path);
+        synchronized (lock) {
+            return openFiles.getValue(path);
+        }
     }
 
     public File getWorkspaceFile() {
@@ -440,7 +545,9 @@ public class Workspace {
     }
 
     public Path<String> getPath(WorkspaceEntry entry) {
-        return openFiles.getKey(entry);
+        synchronized (lock) {
+            return openFiles.getKey(entry);
+        }
     }
 
 }

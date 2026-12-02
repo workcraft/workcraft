@@ -15,7 +15,6 @@ import org.workcraft.tasks.Result;
 import org.workcraft.tasks.TaskManager;
 import org.workcraft.utils.SortUtils;
 import org.workcraft.utils.WorkspaceUtils;
-import org.workcraft.workspace.Workspace;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.util.Collections;
@@ -52,12 +51,10 @@ public class NwayConformationVerificationCommand
     @Override
     public void run(WorkspaceEntry we) {
         Framework framework = Framework.getInstance();
-        Workspace workspace = framework.getWorkspace();
         MainWindow mainWindow = framework.getMainWindow();
         NwayConformationDialog dialog = new NwayConformationDialog(mainWindow);
         if (dialog.reveal()) {
-            List<WorkspaceEntry> wes = dialog.getSourcePaths().stream()
-                    .map(workspace::getWork)
+            List<WorkspaceEntry> wes = dialog.getSourceWorks().stream()
                     .sorted((we1, we2) -> SortUtils.compareNatural(we1.getTitle(), we2.getTitle()))
                     .collect(Collectors.toList());
 

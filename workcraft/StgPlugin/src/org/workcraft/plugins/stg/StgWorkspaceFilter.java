@@ -1,18 +1,15 @@
 package org.workcraft.plugins.stg;
 
-import org.workcraft.Framework;
-import org.workcraft.gui.workspace.Path;
-import org.workcraft.types.Func;
-import org.workcraft.workspace.Workspace;
-import org.workcraft.workspace.WorkspaceEntry;
 import org.workcraft.utils.WorkspaceUtils;
+import org.workcraft.workspace.WorkspaceEntry;
 
-public class StgWorkspaceFilter implements Func<Path<String>, Boolean> {
+import java.util.function.Predicate;
+
+public class StgWorkspaceFilter implements Predicate<WorkspaceEntry> {
 
     @Override
-    public Boolean eval(Path<String> arg) {
-        final Workspace workspace = Framework.getInstance().getWorkspace();
-        WorkspaceEntry we = workspace.getWork(arg);
-        return WorkspaceUtils.isApplicable(we, StgModel.class) || arg.getNode().endsWith(".g");
+    public boolean test(WorkspaceEntry we) {
+        return WorkspaceUtils.isApplicable(we, StgModel.class);
     }
+
 }

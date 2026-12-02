@@ -2,8 +2,6 @@ package org.workcraft.plugins.mpsat_verification.gui;
 
 import org.workcraft.Framework;
 import org.workcraft.gui.dialogs.ModalDialog;
-import org.workcraft.gui.trees.TreeWindow;
-import org.workcraft.gui.workspace.Path;
 import org.workcraft.gui.workspace.WorkspaceChooser;
 import org.workcraft.plugins.stg.StgWorkspaceFilter;
 import org.workcraft.utils.GuiUtils;
@@ -12,7 +10,7 @@ import org.workcraft.workspace.WorkspaceEntry;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.Set;
+import java.util.List;
 
 public class NwayConformationDialog extends ModalDialog<Void> {
 
@@ -24,7 +22,7 @@ public class NwayConformationDialog extends ModalDialog<Void> {
         // Check all works in the workspace
         Workspace workspace = Framework.getInstance().getWorkspace();
         for (WorkspaceEntry we : workspace.getWorks()) {
-            chooser.setChecked(we.getWorkspacePath(), true);
+            chooser.setChecked(we, true);
         }
         // Set minimal size before reducing to screen dimension
         setMinimumSize(new Dimension(300, 300));
@@ -33,10 +31,8 @@ public class NwayConformationDialog extends ModalDialog<Void> {
 
     @Override
     public JPanel createContentPanel() {
-        Workspace workspace = Framework.getInstance().getWorkspace();
-        chooser = new WorkspaceChooser(workspace, new StgWorkspaceFilter());
+        chooser = new WorkspaceChooser(new StgWorkspaceFilter());
         chooser.setBorder(GuiUtils.getTitledBorder("Source STGs"));
-        chooser.setCheckBoxMode(TreeWindow.CheckBoxMode.LEAF);
 
         JPanel result = super.createContentPanel();
         result.setLayout(new BorderLayout());
@@ -44,8 +40,8 @@ public class NwayConformationDialog extends ModalDialog<Void> {
         return result;
     }
 
-    public Set<Path<String>> getSourcePaths() {
-        return chooser.getCheckedNodes();
+    public List<WorkspaceEntry> getSourceWorks() {
+        return chooser.getCheckedWorks();
     }
 
 }

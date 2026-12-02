@@ -4,7 +4,6 @@ import org.workcraft.Framework;
 import org.workcraft.commands.ScriptableDataCommand;
 import org.workcraft.exceptions.SerialisationException;
 import org.workcraft.gui.MainWindow;
-import org.workcraft.gui.workspace.Path;
 import org.workcraft.plugins.pcomp.PcompSettings;
 import org.workcraft.plugins.pcomp.gui.ParallelCompositionDialog;
 import org.workcraft.plugins.pcomp.tasks.PcompParameters;
@@ -22,7 +21,6 @@ import org.workcraft.types.Pair;
 import org.workcraft.utils.ExportUtils;
 import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.WorkspaceUtils;
-import org.workcraft.workspace.Workspace;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.io.File;
@@ -50,11 +48,7 @@ public class ParallelCompositionCommand
         MainWindow mainWindow = framework.getMainWindow();
         ParallelCompositionDialog dialog = new ParallelCompositionDialog(mainWindow);
         if (dialog.reveal()) {
-            Collection<WorkspaceEntry> wes = new ArrayList<>();
-            for (Path<String> path : dialog.getSourcePaths()) {
-                Workspace workspace = framework.getWorkspace();
-                wes.add(workspace.getWork(path));
-            }
+            Collection<WorkspaceEntry> wes = new ArrayList<>(dialog.getSourceWorks());
             PcompParameters parameters = dialog.getPcompParameters();
             Pair<Collection<WorkspaceEntry>, PcompParameters> data = Pair.of(wes, parameters);
             queueTask(data);
