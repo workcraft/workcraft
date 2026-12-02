@@ -8,7 +8,6 @@ import org.workcraft.utils.ExportUtils;
 import org.workcraft.utils.LogUtils;
 
 import java.io.File;
-import java.io.IOException;
 
 public class ExportTask implements Task<ExportOutput> {
 
@@ -26,12 +25,8 @@ public class ExportTask implements Task<ExportOutput> {
     public Result<? extends ExportOutput> run(ProgressMonitor<? super ExportOutput> monitor) {
         LogUtils.logInfo(ExportUtils.getExportMessage(model, file));
 
-        try {
-            file.createNewFile();
-        } catch (IOException e) {
-            return new Result<>(e);
-        }
-
+        // Only a file created by this export is deleted on failure, an existing one is kept intact
+        boolean isNewFile = !file.exists();
         boolean success = false;
         try {
             // For incompatible visual model try exporting its underlying math model.
@@ -54,7 +49,7 @@ public class ExportTask implements Task<ExportOutput> {
         } catch (Throwable e) {
             return new Result<>(e);
         } finally {
-            if (!success) {
+            if (!success && isNewFile) {
                 file.delete();
             }
         }

@@ -69,6 +69,23 @@ class DetachedWorkTests {
     }
 
     @Test
+    void saveReadOnlyWorkTest() throws DeserialisationException, IOException {
+        Framework framework = Framework.getInstance();
+        WorkspaceEntry we = framework.loadDetachedWork(file);
+        byte[] content = Files.readAllBytes(file.toPath());
+        Assertions.assertTrue(file.setWritable(false));
+        try {
+            SerialisationException e = Assertions.assertThrows(SerialisationException.class,
+                    () -> framework.saveWork(we, file));
+
+            Assertions.assertEquals("Cannot write file '" + file.getPath() + "'", e.getMessage());
+            Assertions.assertArrayEquals(content, Files.readAllBytes(file.toPath()));
+        } finally {
+            file.setWritable(true);
+        }
+    }
+
+    @Test
     void saveDetachedWorkAsTest() throws DeserialisationException, SerialisationException {
         Framework framework = Framework.getInstance();
         WorkspaceEntry we = framework.loadDetachedWork(file);

@@ -6,27 +6,15 @@ import org.w3c.dom.NodeList;
 import org.workcraft.utils.ColorUtils;
 import org.workcraft.utils.ParseUtils;
 import org.workcraft.utils.SortUtils;
+import org.workcraft.utils.XmlUtils;
 import org.xml.sax.SAXException;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-import javax.xml.transform.OutputKeys;
-import javax.xml.transform.Transformer;
-import javax.xml.transform.TransformerException;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
 import java.awt.*;
 import java.io.File;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -232,31 +220,8 @@ public class Config {
         }
 
         try {
-            TransformerFactory transformerFactory = TransformerFactory.newInstance();
-            Transformer transformer = transformerFactory.newTransformer();
-            transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-            transformer.setOutputProperty("{http://xml.apache.org/xalan}indent-amount", "2");
-
-            File parentDir = file.getAbsoluteFile().getParentFile();
-            if (!parentDir.exists() && !parentDir.mkdirs()) {
-                throw new IOException("Cannot create parent directory for config file " + file.getAbsolutePath());
-            }
-            // Write to a temporary file first, to keep the existing config intact on failure
-            Path target = file.toPath();
-            Path temp = Files.createTempFile(parentDir.toPath(), file.getName(), ".tmp");
-            try {
-                try (Writer writer = new OutputStreamWriter(Files.newOutputStream(temp), StandardCharsets.UTF_8)) {
-                    transformer.transform(new DOMSource(doc), new StreamResult(writer));
-                }
-                try {
-                    Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-                }
-            } finally {
-                Files.deleteIfExists(temp);
-            }
-        } catch (TransformerException | IOException e) {
+            XmlUtils.saveDocument(doc, file);
+        } catch (IOException e) {
             e.printStackTrace();
         }
     }

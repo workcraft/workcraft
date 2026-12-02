@@ -63,7 +63,8 @@ public class ExportUtils {
     public static void exportToFile(Exporter exporter, Model<?, ?> model, File file)
             throws IOException, SerialisationException {
 
-        file.createNewFile();
+        // Only a file created by this export is deleted on failure, an existing one is kept intact
+        boolean isNewFile = !file.exists();
         boolean success = false;
         try {
             // For incompatible visual model try exporting its underlying math model.
@@ -81,7 +82,7 @@ public class ExportUtils {
             exporter.exportToFile(model, file);
             success = true;
         } finally {
-            if (!success) {
+            if (!success && isNewFile) {
                 file.delete();
             }
         }
