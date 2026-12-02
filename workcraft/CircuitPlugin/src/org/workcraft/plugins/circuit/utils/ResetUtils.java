@@ -284,47 +284,35 @@ public final class ResetUtils {
         }
         if (initToOne) {
             if (activeLow) {
-                if (formula instanceof One) {
-                    return One.getInstance();
-                } else if (formula instanceof Zero) {
-                    return new Not(initVar);
-                } else if (formula instanceof Not notFormula) {
-                    return new Not(new And(notFormula.getX(), initVar));
-                } else {
-                    return new Or(formula, new Not(initVar));
-                }
+                return switch (formula) {
+                    case One ignored -> One.getInstance();
+                    case Zero ignored -> new Not(initVar);
+                    case Not notFormula -> new Not(new And(notFormula.getX(), initVar));
+                    default -> new Or(formula, new Not(initVar));
+                };
             } else {
-                if (formula instanceof One) {
-                    return One.getInstance();
-                } else if (formula instanceof Zero) {
-                    return initVar;
-                } else if (formula instanceof Not notFormula) {
-                    return new Not(new And(notFormula.getX(), new Not(initVar)));
-                } else {
-                    return new Or(formula, initVar);
-                }
+                return switch (formula) {
+                    case One ignored -> One.getInstance();
+                    case Zero ignored -> initVar;
+                    case Not notFormula -> new Not(new And(notFormula.getX(), new Not(initVar)));
+                    default -> new Or(formula, initVar);
+                };
             }
         } else {
             if (activeLow) {
-                if (formula instanceof Zero) {
-                    return Zero.getInstance();
-                } else if (formula instanceof One) {
-                    return initVar;
-                } else if (formula instanceof Not notFormula) {
-                    return new Not(new Or(notFormula.getX(), new Not(initVar)));
-                } else {
-                    return new And(formula, initVar);
-                }
+                return switch (formula) {
+                    case Zero ignored -> Zero.getInstance();
+                    case One ignored -> initVar;
+                    case Not notFormula -> new Not(new Or(notFormula.getX(), new Not(initVar)));
+                    default -> new And(formula, initVar);
+                };
             } else {
-                if (formula instanceof Zero) {
-                    return Zero.getInstance();
-                } else if (formula instanceof One) {
-                    return new Not(initVar);
-                } else if (formula instanceof Not notFormula) {
-                    return new Not(new Or(notFormula.getX(), initVar));
-                } else {
-                    return new And(formula, new Not(initVar));
-                }
+                return switch (formula) {
+                    case Zero ignored -> Zero.getInstance();
+                    case One ignored -> new Not(initVar);
+                    case Not notFormula -> new Not(new Or(notFormula.getX(), initVar));
+                    default -> new And(formula, new Not(initVar));
+                };
             }
         }
     }
@@ -397,6 +385,7 @@ public final class ResetUtils {
                 contact.setForcedInit(false);
                 insertReset(circuit, initComponent, resetPort, isActiveLow);
             }
+            GateUtils.propagateInitialState(circuit, component, forcedInitOutputs);
         }
     }
 
