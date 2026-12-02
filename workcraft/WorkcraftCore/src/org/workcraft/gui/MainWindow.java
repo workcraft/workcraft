@@ -727,15 +727,6 @@ public class MainWindow extends JFrame {
         if (!weDockableMap.isEmpty()) {
             throw new OperationCancelledException();
         }
-
-        if (workspace.isChanged() && !workspace.isTemporary()) {
-            String message = "Current workspace has unsaved changes.\n" + "Save before closing?";
-            switch (DialogUtils.showYesNoCancel(message, TITLE_CLOSE_WORK)) {
-                case JOptionPane.YES_OPTION -> workspacePanel.saveWorkspace();
-                case JOptionPane.NO_OPTION -> { }
-                default -> throw new OperationCancelledException();
-            }
-        }
         busyWes.forEach(taskManager::cancelTasks);
         saveWindowGeometryToConfig();
         saveToolbarParametersToConfig();
