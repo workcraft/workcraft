@@ -328,6 +328,9 @@ public final class WorkUtils {
     public static void saveModel(ModelEntry me, Collection<Resource> resources, File file)
             throws SerialisationException {
 
+        if (!FileUtils.checkFileWritability(file)) {
+            throw new SerialisationException("Cannot write file '" + file.getPath() + "'");
+        }
         File directory = file.getParentFile();
         if ((directory != null) && !directory.exists()) {
             try {
@@ -341,8 +344,11 @@ public final class WorkUtils {
             String base = FileUtils.getBasePath(file);
             adjustPropertyFilePaths(me.getVisualModel(), base, false);
             Collection<Resource> adjustedResources = adjustResourceFilePaths(resources, base, false);
-            // Keep the existing file intact if serialisation fails half-way
-            FileUtils.writeAtomically(file, os -> saveModel(me, adjustedResources, os));
+            // Serialise to memory first, to keep the existing file intact on failure, then write it in place
+            // to keep its permissions and links
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            saveModel(me, adjustedResources, buffer);
+            Files.write(file.toPath(), buffer.toByteArray());
         } catch (IOException e) {
             throw new SerialisationException(e);
         } finally {

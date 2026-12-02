@@ -19,10 +19,7 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
@@ -140,23 +137,15 @@ public class XmlUtils {
         if (!parentDir.exists() && !parentDir.mkdirs()) {
             throw new IOException("Cannot create parent directory for file " + file.getAbsolutePath());
         }
-        // Write to a temporary file first, to keep the existing file intact on failure
-        Path target = file.toPath();
-        Path temp = Files.createTempFile(parentDir.toPath(), file.getName(), ".tmp");
+        // Serialise to memory first, to keep the existing file intact on failure, then write it in place
+        // to keep its permissions and links
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try {
-            try (Writer writer = new OutputStreamWriter(Files.newOutputStream(temp), StandardCharsets.UTF_8)) {
-                transformDocument(doc, writer);
-            } catch (TransformerException e) {
-                throw new IOException(e.getMessage(), e);
-            }
-            try {
-                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temp);
+            transformDocument(doc, new OutputStreamWriter(buffer, StandardCharsets.UTF_8));
+        } catch (TransformerException e) {
+            throw new IOException(e.getMessage(), e);
         }
+        Files.write(file.toPath(), buffer.toByteArray());
     }
 
     private static void transformDocument(Document doc, Writer writer) throws TransformerException, IOException {
