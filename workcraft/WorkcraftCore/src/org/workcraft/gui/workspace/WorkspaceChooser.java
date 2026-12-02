@@ -14,7 +14,6 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -43,16 +42,13 @@ public class WorkspaceChooser extends JPanel {
         setBorder(GuiUtils.getEmptyBorder());
 
         Map<WorkspaceEntry, String> qualifiers = WorkspaceUtils.getLabelQualifiers();
-        Map<WorkspaceEntry, String> names = new HashMap<>();
         for (WorkspaceEntry we : Framework.getInstance().getWorkspace().getWorks()) {
             if (filter.test(we)) {
                 works.add(we);
-                names.put(we, WorkspaceUtils.getLabelName(we));
                 labels.put(we, "<html>" + we.getTitleMark() + we.getHtmlDetailedLabel(qualifiers.get(we)) + "</html>");
             }
         }
-        works.sort(Comparator.comparing(names::get, String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(we -> String.valueOf(qualifiers.get(we))));
+        WorkspaceUtils.sortByLabel(works, qualifiers);
 
         String tipText = "Hide unchecked works whose names do not contain the given text";
         searchPanel.setToolTipText(tipText);

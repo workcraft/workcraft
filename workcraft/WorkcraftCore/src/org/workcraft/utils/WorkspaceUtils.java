@@ -13,6 +13,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,6 +93,19 @@ public class WorkspaceUtils {
             }
         }
         return getLabelQualifier(file, otherFiles);
+    }
+
+    /**
+     * Sorts the works as the Workspace panel lists them: by label name, then by label qualifier (see
+     * getLabelQualifiers, which gives them for all works at once).
+     */
+    public static void sortByLabel(List<WorkspaceEntry> wes, Map<WorkspaceEntry, String> qualifiers) {
+        Map<WorkspaceEntry, String> names = new HashMap<>();
+        for (WorkspaceEntry we : wes) {
+            names.put(we, getLabelName(we));
+        }
+        wes.sort(Comparator.comparing(names::get, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(we -> String.valueOf(qualifiers.get(we))));
     }
 
     /**

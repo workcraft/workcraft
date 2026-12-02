@@ -271,14 +271,8 @@ public class WorkspaceView extends JTree {
         // and per paint; every change of a title refreshes the view
         Map<WorkspaceEntry, String> qualifiers = WorkspaceUtils.getLabelQualifiers();
         Map<WorkspaceEntry, String> labels = getWorkLabels(qualifiers);
-        Map<WorkspaceEntry, String> names = new HashMap<>();
-        for (WorkspaceEntry we : labels.keySet()) {
-            names.put(we, WorkspaceUtils.getLabelName(we));
-        }
-        List<WorkspaceEntry> wes = new ArrayList<>(names.keySet());
-        wes.sort(Comparator.comparing(names::get, String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(we -> String.valueOf(qualifiers.get(we))));
-
+        List<WorkspaceEntry> wes = new ArrayList<>(labels.keySet());
+        WorkspaceUtils.sortByLabel(wes, qualifiers);
 
         List<LinkedDirectory> linkedDirectories = new ArrayList<>();
         for (Path<String> path : workspace.getPermanentMountPaths()) {
