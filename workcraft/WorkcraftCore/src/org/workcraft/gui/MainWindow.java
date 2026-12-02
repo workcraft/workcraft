@@ -400,7 +400,7 @@ public class MainWindow extends JFrame {
             // Ask about running tasks and unsaved changes if necessary
             if (promptSave) {
                 confirmCancellingTasksOrCancel(Collections.singleton(we), QUESTION_CANCEL_TASKS_AND_CLOSE);
-                saveChangedWorkOrCancel(we, true);
+                saveChangedWorkOrCancel(we);
             }
             // Un-maximise the editor panel
             if (DockingManager.isMaximized(editorPanelDockable)) {
@@ -442,27 +442,27 @@ public class MainWindow extends JFrame {
         }
     }
 
-    private void saveChangedWorkOrCancel(WorkspaceEntry we, boolean closing) throws OperationCancelledException {
+    private void saveChangedWorkOrCancel(WorkspaceEntry we) throws OperationCancelledException {
         if (we.isChanged()) {
             requestFocus(we);
             File file = Framework.getInstance().getWorkspace().getFile(we);
-            boolean readOnly = FileUtils.isReadOnlyFile(file);
-            if (readOnly) {
+            boolean nonWritable = FileUtils.isNonWritableFile(file);
+            if (nonWritable) {
                 // The path would make the dialog too wide, so it goes to the log only
                 LogUtils.logWarning("File '" + file.getPath() + "' is not writable");
             }
-            String message = readOnly
+            String message = nonWritable
                     ? "Work '" + we.getTitle() + "' has unsaved changes, but its file cannot be written.\n"
                             + "Save to a different file before closing?"
                     : "Work '" + we.getTitle() + "' has unsaved changes.\n" + "Save before closing?";
 
             switch (DialogUtils.showYesNoCancel(message, TITLE_CLOSE_WORK)) {
                 case JOptionPane.YES_OPTION -> {
-                    boolean hasFile = (file != null) && file.exists() && !readOnly;
+                    boolean hasFile = (file != null) && file.exists() && !nonWritable;
                     File target = hasFile ? file : chooseSaveFileOrCancel(we);
                     String error = saveWorkOrGetError(we, target);
                     if (error != null) {
-                        reportSaveErrorsOrCancel(Collections.singleton("'" + we.getTitle() + "': " + error), closing);
+                        reportSaveErrorsOrCancel(Collections.singleton("'" + we.getTitle() + "': " + error), true);
                     }
                 }
                 case JOptionPane.NO_OPTION -> { }
@@ -1063,7 +1063,7 @@ public class MainWindow extends JFrame {
     public void saveWorkOrCancel(WorkspaceEntry we) throws OperationCancelledException {
         Workspace workspace = Framework.getInstance().getWorkspace();
         File file = workspace.getFile(we);
-        if (FileUtils.isReadOnlyFile(file)) {
+        if (FileUtils.isNonWritableFile(file)) {
             LogUtils.logWarning("File '" + file.getPath() + "' is not writable");
             String message = "The file of work '" + we.getTitle() + "' cannot be written";
             if (!DialogUtils.showConfirmWarning(message, ".\nSave to a different file?", "Save work", true)) {
@@ -1120,6 +1120,11 @@ public class MainWindow extends JFrame {
             throw new RuntimeException(
                     "Cannot save workspace entry - it does not have an associated Workcraft model.");
         }
+        if (FileUtils.isNonWritableFile(file)) {
+            // The path would make the message too wide, so it goes to the log only
+            LogUtils.logWarning("File '" + file.getPath() + "' is not writable");
+            return "not a writable file";
+        }
         String error = FileUtils.getFileWritabilityErrorOrNull(file);
         if (error == null) {
             Framework framework = Framework.getInstance();
@@ -1152,7 +1157,12 @@ public class MainWindow extends JFrame {
         Collection<WorkspaceEntry> wes = candidates.stream().filter(WorkspaceEntry::isChanged).toList();
         if (wes.size() == 1) {
             WorkspaceEntry we = wes.iterator().next();
-            saveChangedWorkOrCancel(we, closing);
+            // Saving was asked for, so a single work is saved without asking again
+            if (closing) {
+                saveChangedWorkOrCancel(we);
+            } else {
+                saveWorkOrCancel(we);
+            }
         } else if (wes.size() > 1) {
             SaveMultipleWorkDialog saveMultipleWorkDialog = new SaveMultipleWorkDialog(this);
             if (saveMultipleWorkDialog.reveal()) {
@@ -1172,12 +1182,6 @@ public class MainWindow extends JFrame {
         try {
             for (WorkspaceEntry we : wes) {
                 File file = workspace.getFile(we);
-                if (FileUtils.isReadOnlyFile(file)) {
-                    // The path would make the message too wide, so it goes to the log only
-                    LogUtils.logWarning("File '" + file.getPath() + "' is not writable");
-                    errors.add("'" + we.getTitle() + "': not a writable file");
-                    continue;
-                }
                 File target = ((file != null) && file.exists()) ? file : chooseSaveFileOrCancel(we);
                 String error = saveWorkOrGetError(we, target);
                 if (error != null) {
@@ -1391,7 +1395,7 @@ public class MainWindow extends JFrame {
         } else if (prompt && (we != null) && (we.getWorkspacePath() != null)) {
             try {
                 confirmCancellingTasksOrCancel(Collections.singleton(we), QUESTION_CANCEL_TASKS_AND_CLOSE);
-                saveChangedWorkOrCancel(we, true);
+                saveChangedWorkOrCancel(we);
                 Framework.getInstance().closeWork(we);
             } catch (OperationCancelledException ignored) {
                 // Operation cancelled by the user

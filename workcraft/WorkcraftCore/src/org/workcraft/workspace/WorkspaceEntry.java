@@ -95,7 +95,7 @@ public class WorkspaceEntry implements ObservableState {
         boolean value = false;
         if (changed && !temporary && (getWorkspacePath() != null)) {
             File file = Framework.getInstance().getWorkspace().getFile(this);
-            value = FileUtils.isReadOnlyFile(file);
+            value = FileUtils.isNonWritableFile(file);
         }
         boolean result = notWritable != value;
         notWritable = value;

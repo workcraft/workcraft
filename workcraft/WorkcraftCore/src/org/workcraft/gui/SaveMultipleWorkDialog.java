@@ -37,7 +37,7 @@ public class SaveMultipleWorkDialog extends ModalDialog<Void> {
         chooser.setFilterVisibility(false);
 
         int changedCount = 0;
-        int readOnlyCount = 0;
+        int nonWritableCount = 0;
         Workspace workspace = Framework.getInstance().getWorkspace();
         for (WorkspaceEntry we : workspace.getWorks()) {
             if (we.isChanged()) {
@@ -45,28 +45,29 @@ public class SaveMultipleWorkDialog extends ModalDialog<Void> {
                 // Same check as for the mark, so the count matches the marked works
                 if (we.isNotWritable()) {
                     chooser.setToolTip(we, "Not a writable file '" + workspace.getFile(we).getPath() + "'");
-                    readOnlyCount++;
+                    nonWritableCount++;
                 }
             }
         }
 
         JPanel result = super.createContentPanel();
         result.setLayout(new BorderLayout());
-        if (readOnlyCount > 0) {
+        if (nonWritableCount > 0) {
             String mark = "'" + WorkspaceEntry.getHtmlNotWritableMark() + "'";
             String message;
-            if (readOnlyCount == changedCount) {
-                message = "None of the " + readOnlyCount + " modified files can be written; "
+            if (nonWritableCount == changedCount) {
+                message = "None of the " + nonWritableCount + " modified files can be written; "
                         + "untick them to discard their changes.";
-            } else if (readOnlyCount == 1) {
+            } else if (nonWritableCount == 1) {
                 message = "1 file cannot be written and is marked with " + mark + " below; "
                         + "untick it to discard its changes.";
             } else {
-                message = readOnlyCount + " files cannot be written and are marked with " + mark + " below; "
+                message = nonWritableCount + " files cannot be written and are marked with " + mark + " below; "
                         + "untick them to discard their changes.";
             }
 
-            JLabel warningLabel = new JLabel("<html>" + message + "</html>", UIManager.getIcon("OptionPane.warningIcon"), SwingConstants.LEADING);
+            Icon icon = UIManager.getIcon("OptionPane.warningIcon");
+            JLabel warningLabel = new JLabel("<html>" + message + "</html>", icon, SwingConstants.LEADING);
             warningLabel.setBorder(GuiUtils.getEmptyBorder());
             result.add(warningLabel, BorderLayout.NORTH);
         }

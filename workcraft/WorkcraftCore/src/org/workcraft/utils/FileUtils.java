@@ -335,7 +335,7 @@ public class FileUtils {
         if (file.isDirectory()) {
             return "Path is a directory '" + file.getPath() + "'";
         }
-        if (isReadOnlyFile(file)) {
+        if (isNonWritableFile(file)) {
             return "Not a writable file '" + file.getPath() + "'";
         }
         File directory = getNonWritableDirectoryOrNull(file);
@@ -364,7 +364,7 @@ public class FileUtils {
      * Whether the file exists but cannot be written. Unlike File.canWrite(), this also accounts for access rights
      * and read-only volumes.
      */
-    public static boolean isReadOnlyFile(File file) {
+    public static boolean isNonWritableFile(File file) {
         return (file != null) && file.exists() && !Files.isWritable(file.toPath());
     }
 

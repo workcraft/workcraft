@@ -328,7 +328,7 @@ public class DialogUtils {
             if (!file.exists()) {
                 return file;
             }
-            if (FileUtils.isReadOnlyFile(file)) {
+            if (FileUtils.isNonWritableFile(file)) {
                 showError("The file '" + file.getName() + "' cannot be written.\nChoose a different file.", "Save work");
                 continue;
             }
