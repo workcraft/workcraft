@@ -76,6 +76,29 @@ class ExternalMountTests {
     }
 
     @Test
+    void failedSaveAsKeepsMountTest(@TempDir Path dir)
+            throws IOException, URISyntaxException, DeserialisationException {
+
+        String workPath = PackageUtils.getPackagePath(getClass(), "celement.stg.work");
+        URL url = ClassLoader.getSystemClassLoader().getResource(workPath);
+        File file = Files.copy(Path.of(url.toURI()), dir.resolve("external-failed-save-as.stg.work")).toFile();
+        // A regular file in place of the directory, so the directory cannot be created and writing fails
+        Path blocker = Files.createFile(dir.resolve("blocker"));
+        File otherFile = blocker.resolve("external-failed-save-as-copy.stg.work").toFile();
+
+        Framework framework = Framework.getInstance();
+        Workspace workspace = framework.getWorkspace();
+        WorkspaceEntry we = framework.loadWork(file, false);
+        Assertions.assertThrows(SerialisationException.class, () -> framework.saveWork(we, otherFile));
+
+        // The work stays at its old file, and the new one is not mounted
+        Assertions.assertEquals(workspace.getPath(file), we.getWorkspacePath());
+        Assertions.assertNull(workspace.getPath(otherFile));
+        framework.closeWork(we);
+        Assertions.assertNull(workspace.getPath(file));
+    }
+
+    @Test
     void nestedLinkTest(@TempDir Path dir) throws IOException, URISyntaxException, DeserialisationException {
         String workPath = PackageUtils.getPackagePath(getClass(), "celement.stg.work");
         URL url = ClassLoader.getSystemClassLoader().getResource(workPath);
