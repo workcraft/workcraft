@@ -460,8 +460,8 @@ public class WorkspaceView extends JTree {
         Workspace workspace = Framework.getInstance().getWorkspace();
         JPopupMenu popup = new JPopupMenu();
         if (object instanceof WorkspaceEntry we) {
-            WorkspacePopupProvider.addWorkMenuItems(we, popup);
-            WorkspacePopupProvider.addCommandMenus(we, popup);
+            WorkspaceMenuItems.addWorkMenuItems(we, popup);
+            WorkspaceMenuItems.addCommandMenus(we, popup);
         } else if (object instanceof LinkedDirectory linkedDirectory) {
             JMenuItem miUnlink = new JMenuItem("Unlink");
             miUnlink.addActionListener(e -> workspace.removePermanentMount(linkedDirectory.path()));
@@ -470,10 +470,10 @@ public class WorkspaceView extends JTree {
             // An open work is mounted on its own, so it is found by its file
             WorkspaceEntry we = workspace.getWork(file);
             if (we == null) {
-                WorkspacePopupProvider.addFileMenuItems(file, popup);
+                WorkspaceMenuItems.addFileMenuItems(file, popup);
             } else {
-                WorkspacePopupProvider.addWorkMenuItems(we, popup);
-                WorkspacePopupProvider.addCommandMenus(we, popup);
+                WorkspaceMenuItems.addWorkMenuItems(we, popup);
+                WorkspaceMenuItems.addCommandMenus(we, popup);
             }
         }
         // Offered on every row, as a panel full of works leaves no empty area to right-click

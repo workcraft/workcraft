@@ -14,9 +14,9 @@ import java.util.HashMap;
 import java.util.List;
 
 // Menu items for works and files, shared by the context menus of the Workspace panel
-public final class WorkspacePopupProvider {
+public final class WorkspaceMenuItems {
 
-    private WorkspacePopupProvider() {
+    private WorkspaceMenuItems() {
     }
 
     static void addFileMenuItems(File file, JPopupMenu popup) {
