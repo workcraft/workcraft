@@ -18,7 +18,7 @@ public class DialogUtils {
 
     private static final String MESSAGE_TITLE = "Message";
     private static final String INFO_TITLE = "Information";
-    private static final String ERROR_TITLE = "Error";
+    public static final String ERROR_TITLE = "Error";
     private static final String WARNING_TITLE = "Warning";
     private static final String INPUT_TITLE = "Input";
 
@@ -318,8 +318,19 @@ public class DialogUtils {
             }
 
             File file = new File(path);
+            File directory = FileUtils.getNonWritableDirectoryOrNull(file);
+            if (directory != null) {
+                showError("Cannot create files in directory '" + directory.getName() + "'.\n"
+                        + "Choose a different directory.", "Save work");
+
+                continue;
+            }
             if (!file.exists()) {
                 return file;
+            }
+            if (FileUtils.isReadOnlyFile(file)) {
+                showError("The file '" + file.getName() + "' cannot be written.\nChoose a different file.", "Save work");
+                continue;
             }
 
             String message = "The file '" + file.getName() + "' already exists";

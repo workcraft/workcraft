@@ -323,16 +323,49 @@ public class FileUtils {
     }
 
     public static boolean checkFileWritability(File file, String errorTitleOrNull) {
-        String msg = null;
-        if (file == null) {
-            msg = "Path is undefined";
-        } else if (file.isDirectory()) {
-            msg = "Path is a directory '" + file.getPath() + "'";
-        } else if (file.exists() && !file.canWrite()) {
-            msg = "Not a writable file '" + file.getPath() + "'";
-        }
+        String msg = getFileWritabilityErrorOrNull(file);
         showAccessError(msg, errorTitleOrNull);
         return msg == null;
+    }
+
+    public static String getFileWritabilityErrorOrNull(File file) {
+        if (file == null) {
+            return "Path is undefined";
+        }
+        if (file.isDirectory()) {
+            return "Path is a directory '" + file.getPath() + "'";
+        }
+        if (isReadOnlyFile(file)) {
+            return "Not a writable file '" + file.getPath() + "'";
+        }
+        File directory = getNonWritableDirectoryOrNull(file);
+        if (directory != null) {
+            return "Cannot create files in directory '" + directory.getPath() + "'";
+        }
+        return null;
+    }
+
+    /**
+     * For a file that does not exist yet, the nearest existing directory on its path if it cannot be written, as
+     * missing directories are created when saving; otherwise null.
+     */
+    public static File getNonWritableDirectoryOrNull(File file) {
+        if ((file == null) || file.exists()) {
+            return null;
+        }
+        File directory = file.getAbsoluteFile().getParentFile();
+        while ((directory != null) && !directory.exists()) {
+            directory = directory.getParentFile();
+        }
+        return ((directory != null) && !Files.isWritable(directory.toPath())) ? directory : null;
+    }
+
+    /**
+     * Whether the file exists but cannot be written. Unlike File.canWrite(), this also accounts for access rights
+     * and read-only volumes.
+     */
+    public static boolean isReadOnlyFile(File file) {
+        return (file != null) && file.exists() && !Files.isWritable(file.toPath());
     }
 
     public static boolean checkDirectoryWritability(File directory, String errorTitleOrNull) {
@@ -343,7 +376,7 @@ public class FileUtils {
             msg = "Directory does not exist '" + directory.getPath() + "'";
         } else if (!directory.isDirectory()) {
             msg = "Path is not a directory '" + directory.getPath() + "'";
-        } else if (directory.exists() && !directory.canWrite()) {
+        } else if (!Files.isWritable(directory.toPath())) {
             msg = "Not a writable directory '" + directory.getPath() + "'";
         }
         showAccessError(msg, errorTitleOrNull);

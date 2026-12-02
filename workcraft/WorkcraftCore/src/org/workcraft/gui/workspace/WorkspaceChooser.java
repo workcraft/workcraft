@@ -31,6 +31,7 @@ public class WorkspaceChooser extends JPanel {
     private final List<WorkspaceEntry> works = new ArrayList<>();
     private final Map<WorkspaceEntry, String> labels = new HashMap<>();
     private final Set<WorkspaceEntry> checkedWorks = new HashSet<>();
+    private final Map<WorkspaceEntry, String> toolTips = new HashMap<>();
     private final DefaultListModel<WorkspaceEntry> listModel = new DefaultListModel<>();
     private final JList<WorkspaceEntry> list = new JList<>(listModel);
     private final JTextField nameFilter = new JTextField();
@@ -45,7 +46,7 @@ public class WorkspaceChooser extends JPanel {
         for (WorkspaceEntry we : Framework.getInstance().getWorkspace().getWorks()) {
             if (filter.test(we)) {
                 works.add(we);
-                labels.put(we, "<html>" + we.getTitleMark() + we.getHtmlDetailedLabel(qualifiers.get(we)) + "</html>");
+                labels.put(we, "<html>" + we.getHtmlTitleMark() + we.getHtmlDetailedLabel(qualifiers.get(we)) + "</html>");
             }
         }
         WorkspaceUtils.sortByLabel(works, qualifiers);
@@ -111,6 +112,13 @@ public class WorkspaceChooser extends JPanel {
         searchPanel.setVisible(value);
     }
 
+    public void setToolTip(WorkspaceEntry we, String text) {
+        if (works.contains(we)) {
+            toolTips.put(we, text);
+            list.repaint();
+        }
+    }
+
     /**
      * Checks or unchecks the work, if the filter accepts it.
      */
@@ -155,6 +163,7 @@ public class WorkspaceChooser extends JPanel {
 
             setText(labels.get(we));
             setSelected(checkedWorks.contains(we));
+            setToolTipText(toolTips.get(we));
             setFont(list.getFont());
             setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
             setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());

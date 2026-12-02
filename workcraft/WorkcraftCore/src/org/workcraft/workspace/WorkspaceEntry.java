@@ -15,13 +15,16 @@ import org.workcraft.gui.tools.GraphEditor;
 import org.workcraft.gui.workspace.Path;
 import org.workcraft.observation.*;
 import org.workcraft.plugins.builtin.settings.EditorCommonSettings;
+import org.workcraft.utils.ColorUtils;
 import org.workcraft.utils.DialogUtils;
+import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.GuiUtils;
 import org.workcraft.utils.Hierarchy;
 import org.workcraft.utils.TextUtils;
 import org.workcraft.utils.WorkUtils;
 import org.workcraft.utils.WorkspaceUtils;
 
+import java.awt.Color;
 import java.awt.geom.Point2D;
 import java.io.File;
 import java.util.*;
@@ -30,10 +33,13 @@ public class WorkspaceEntry implements ObservableState {
 
     private static final Point2D DEFAULT_PASTE_OFFSET = new Point2D.Double(1.0, 1.0);
     public static final String CHANGED_MARK = "*";
+    public static final String NOT_WRITABLE_MARK = "!*";
+    public static final Color NOT_WRITABLE_MARK_COLOR = new Color(200, 0, 0);
 
     private final Map<String, Resource> resources = new HashMap<>();
     private ModelEntry modelEntry = null;
     private boolean changed = true;
+    private boolean notWritable = false;
 
     private boolean canSelect = true;
     private boolean canModify = true;
@@ -59,6 +65,7 @@ public class WorkspaceEntry implements ObservableState {
             if (!changed) {
                 savedMemento = null;
             }
+            updateNotWritable();
             // A work that is not in the workspace has nothing to show there
             if (getWorkspacePath() != null) {
                 Framework framework = Framework.getInstance();
@@ -73,6 +80,26 @@ public class WorkspaceEntry implements ObservableState {
 
     public boolean isChanged() {
         return changed;
+    }
+
+    public boolean isNotWritable() {
+        return notWritable;
+    }
+
+    /**
+     * Re-checks whether the work is changed but its file cannot be written, which may change outside Workcraft.
+     * The result is kept for getTitleMark, as titles are painted too often to check the file each time. Returns
+     * whether the result changed.
+     */
+    public boolean updateNotWritable() {
+        boolean value = false;
+        if (changed && !temporary && (getWorkspacePath() != null)) {
+            File file = Framework.getInstance().getWorkspace().getFile(this);
+            value = FileUtils.isReadOnlyFile(file);
+        }
+        boolean result = notWritable != value;
+        notWritable = value;
+        return result;
     }
 
     public boolean isTemporary() {
@@ -228,15 +255,31 @@ public class WorkspaceEntry implements ObservableState {
     }
 
     public String getHtmlDetailedTitle() {
-        return "<html>" + getTitleMark() + getHtmlDetailedLabel() + "</html>";
+        return "<html>" + getHtmlTitleMark() + getHtmlDetailedLabel() + "</html>";
     }
 
     /**
-     * Mark before the title: an asterisk for a changed work, otherwise empty. A temporary work is not meant to be
-     * saved, so its changes do not matter; its name is dimmed instead (see getHtmlDetailedLabel).
+     * Mark before the title: an asterisk for a changed work, or an exclamation mark and asterisk if its file cannot be written,
+     * otherwise empty. A temporary work is not meant to be saved, so its changes do not matter; its name is dimmed
+     * instead (see getHtmlDetailedLabel).
      */
     public String getTitleMark() {
-        return (isChanged() && !temporary) ? CHANGED_MARK : "";
+        if (!isChanged() || temporary) {
+            return "";
+        }
+        return notWritable ? NOT_WRITABLE_MARK : CHANGED_MARK;
+    }
+
+    /**
+     * As getTitleMark, for HTML labels, with the mark of a work that cannot be written in red to stand out.
+     */
+    public String getHtmlTitleMark() {
+        String mark = getTitleMark();
+        return (notWritable && !mark.isEmpty()) ? getHtmlNotWritableMark() : mark;
+    }
+
+    public static String getHtmlNotWritableMark() {
+        return "<font color='" + ColorUtils.getHexRGB(NOT_WRITABLE_MARK_COLOR) + "'>" + NOT_WRITABLE_MARK + "</font>";
     }
 
     /**
