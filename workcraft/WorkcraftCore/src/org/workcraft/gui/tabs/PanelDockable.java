@@ -33,18 +33,19 @@ public class PanelDockable extends AbstractDockable {
     private final List<DockableListener> dockableListeners = new ArrayList<>();
     private final List<Component> dragSources = new ArrayList<>();
 
+    // Every tab of a pane listens to its selection, so the check is kept constant-time
     private final ChangeListener tabChangeListener = e -> {
-        if (e.getSource() instanceof JTabbedPane tabbedPane) {
-            int tabIndex = DockingUtils.getTabIndex(tabbedPane, getComponent());
+        if ((e.getSource() instanceof JTabbedPane tabbedPane) && (tabbedPane.getSelectedComponent() == getComponent())) {
+            int tabIndex = tabbedPane.getSelectedIndex();
             for (DockableListener l : new ArrayList<>(dockableListeners)) {
-                if (tabbedPane.getSelectedIndex() == tabIndex) {
-                    l.tabSelected(tabbedPane, tabIndex);
-                }
+                l.tabSelected(tabbedPane, tabIndex);
             }
         }
     };
 
     private boolean inTab = false;
+    // The tabbed pane that the listeners are added to, so they are not looked up among those of all its tabs
+    private JTabbedPane listenedTabbedPane = null;
     private boolean closed = false;
 
     public PanelDockable(ContentPanel contentPanel, String persistentID) {
@@ -134,8 +135,11 @@ public class PanelDockable extends AbstractDockable {
                     l.dockedInTab(tabbedPane, tabIndex);
                 }
             }
-            setTabMouseListener(tabbedPane);
-            setTabChangeListener(tabbedPane);
+            if (listenedTabbedPane != tabbedPane) {
+                setTabMouseListener(tabbedPane);
+                setTabChangeListener(tabbedPane);
+                listenedTabbedPane = tabbedPane;
+            }
         } else if (inTab) {
             inTab = false;
             for (DockableListener l : new ArrayList<>(dockableListeners)) {

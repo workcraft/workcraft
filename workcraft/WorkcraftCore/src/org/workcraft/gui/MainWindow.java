@@ -390,6 +390,12 @@ public class MainWindow extends JFrame {
     }
 
     private void closeEditorPanelDockable(EditorPanelDockable editorPanelDockable, boolean promptSave) {
+        closeEditorPanelDockable(editorPanelDockable, promptSave, true);
+    }
+
+    private void closeEditorPanelDockable(EditorPanelDockable editorPanelDockable, boolean promptSave,
+            boolean refreshTitles) {
+
         GraphEditor editor = getEditor(editorPanelDockable);
         if (editor == null) {
             return;
@@ -414,7 +420,10 @@ public class MainWindow extends JFrame {
             }
             // A work is loaded only while it has an editor; a No to saving discards
             Framework.getInstance().closeWork(we);
-            refreshEditorTitles();
+            // Closing a work may change the labels of the others, e.g. of the same file name
+            if (refreshTitles) {
+                refreshEditorTitles();
+            }
             // Remove commands menu and update property editor panel
             if (currentEditor == editor) {
                 menu.setCommandsMenus(null);
@@ -1310,12 +1319,17 @@ public class MainWindow extends JFrame {
     }
 
     public void refreshWorkspaceEntryTitles(Collection<WorkspaceEntry> wes) {
+        // Qualifiers of all works at once, as finding them per work takes quadratic time with many works
+        Map<WorkspaceEntry, String> qualifiers = WorkspaceUtils.getLabelQualifiers();
         for (WorkspaceEntry we : wes) {
             EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
             if ((editorPanelDockable != null) && !editorPanelDockable.isClosed()) {
-                String title = we.getHtmlDetailedTitle();
-                editorPanelDockable.setTitle(title);
-                DockingUtils.updateHeader(editorPanelDockable);
+                String title = we.getHtmlDetailedTitle(qualifiers.get(we));
+                // Only a changed title is updated, as updating the header of every tab is costly with many tabs
+                if (!title.equals(editorPanelDockable.getTitle())) {
+                    editorPanelDockable.setTitle(title);
+                    DockingUtils.updateHeader(editorPanelDockable);
+                }
             }
         }
         // The Workspace panel shows the same titles (e.g. with details set by a tool)
@@ -1378,12 +1392,16 @@ public class MainWindow extends JFrame {
                 togglePanelDockableMaximized(editorPanelDockable);
             }
         }
+        // The titles are refreshed once at the end, as refreshing them after each editor takes quadratic time
         for (EditorPanelDockable editorPanelDockable : editorPanelDockables) {
             try {
-                closeEditorPanelDockable(editorPanelDockable, false);
+                closeEditorPanelDockable(editorPanelDockable, false, false);
             } catch (ClassCastException ignored) {
                 // FIXME: Flexdock may throw ClassCast exception when closing Workcraft.
             }
+        }
+        if (!weDockableMap.isEmpty()) {
+            refreshEditorTitles();
         }
     }
 

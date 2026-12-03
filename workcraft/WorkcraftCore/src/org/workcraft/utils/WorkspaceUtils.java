@@ -121,9 +121,15 @@ public class WorkspaceUtils {
                 files.put(we, file);
             }
         }
+        // Only files of the same name are told apart, so each is compared with those only, not with all the files
+        Map<String, List<File>> filesByName = new HashMap<>();
+        for (File file : files.values()) {
+            filesByName.computeIfAbsent(getLabelName(file), name -> new ArrayList<>()).add(file);
+        }
         Map<WorkspaceEntry, String> result = new HashMap<>();
         for (Map.Entry<WorkspaceEntry, File> entry : files.entrySet()) {
-            String qualifier = getLabelQualifier(entry.getValue(), files.values());
+            File file = entry.getValue();
+            String qualifier = getLabelQualifier(file, filesByName.get(getLabelName(file)));
             if (qualifier != null) {
                 result.put(entry.getKey(), qualifier);
             }

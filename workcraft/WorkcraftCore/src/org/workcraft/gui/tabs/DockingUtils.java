@@ -11,6 +11,8 @@ import org.workcraft.gui.editor.GraphEditorPanel;
 import javax.swing.*;
 import java.awt.*;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 
 public class DockingUtils {
 
@@ -66,26 +68,50 @@ public class DockingUtils {
         }
     }
 
+    /**
+     * The tabs of a tabbed pane are updated in one pass, as looking up each of them in the pane takes quadratic time
+     * with many tabs.
+     */
     public static void updateHeaders(DockingPort dockingPort) {
+        Set<JTabbedPane> updatedTabbedPanes = new HashSet<>();
         for (PanelDockable panelDockable : getPanelDockables(dockingPort)) {
-            updateHeader(panelDockable);
+            Container parent = panelDockable.getComponent().getParent();
+            if (parent instanceof JTabbedPane tabbedPane) {
+                if (updatedTabbedPanes.add(tabbedPane)) {
+                    for (int i = 0; i < tabbedPane.getTabCount(); i++) {
+                        if (tabbedPane.getComponentAt(i) instanceof ContentPanel contentPanel) {
+                            updateTabHeader(contentPanel.getPanelDockable(), tabbedPane, i);
+                        }
+                    }
+                }
+            } else {
+                panelDockable.setHeaderVisible(true);
+            }
         }
     }
 
     public static void updateHeader(PanelDockable panelDockable) {
         Container parent = panelDockable.getComponent().getParent();
-        boolean inTab = parent instanceof JTabbedPane;
-        if (!inTab || panelDockable.isMaximized()) {
+        if (parent instanceof JTabbedPane tabbedPane) {
+            updateTabHeader(panelDockable, tabbedPane, getTabIndex(tabbedPane, panelDockable.getComponent()));
+        } else {
+            panelDockable.setHeaderVisible(true);
+        }
+    }
+
+    private static void updateTabHeader(PanelDockable panelDockable, JTabbedPane tabbedPane, int tabIndex) {
+        if ((panelDockable == null) || (tabIndex < 0)) {
+            return;
+        }
+        if (panelDockable.isMaximized()) {
             panelDockable.setHeaderVisible(true);
         } else {
             panelDockable.setHeaderVisible(false);
-            JTabbedPane tabbedPane = (JTabbedPane) parent;
-            for (int i = 0; i < tabbedPane.getTabCount(); i++) {
-                if (panelDockable.getComponent() == tabbedPane.getComponentAt(i)) {
-                    DockableTab dockableTab = new DockableTab(panelDockable);
-                    tabbedPane.setTabComponentAt(i, dockableTab);
-                    break;
-                }
+            // A tab that shows the dockable with its current text already is kept, as building it is costly
+            if (!(tabbedPane.getTabComponentAt(tabIndex) instanceof DockableTab dockableTab)
+                    || !dockableTab.shows(panelDockable)) {
+
+                tabbedPane.setTabComponentAt(tabIndex, new DockableTab(panelDockable));
             }
         }
     }

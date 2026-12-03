@@ -255,7 +255,14 @@ public class WorkspaceEntry implements ObservableState {
     }
 
     public String getHtmlDetailedTitle() {
-        return "<html>" + getHtmlTitleMark() + getHtmlDetailedLabel() + "</html>";
+        return getHtmlDetailedTitle(WorkspaceUtils.getLabelQualifier(this));
+    }
+
+    /**
+     * As getHtmlDetailedTitle, with the label qualifier found already (see WorkspaceUtils.getLabelQualifiers).
+     */
+    public String getHtmlDetailedTitle(String qualifier) {
+        return "<html>" + getHtmlTitleMark() + getHtmlDetailedLabel(qualifier) + "</html>";
     }
 
     /**
