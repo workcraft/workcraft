@@ -378,6 +378,10 @@ public class MainWindow extends JFrame {
         if (panelDockable != null) {
             DockingManager.toggleMaximized(panelDockable);
             panelDockable.setMaximized(!panelDockable.isMaximized());
+            // The panels are not updated while maximised, and the editor's tools may have changed meanwhile
+            if (!panelDockable.isMaximized()) {
+                updateUtilityPanelDockableVisibility();
+            }
         }
     }
 
@@ -963,6 +967,11 @@ public class MainWindow extends JFrame {
     }
 
     public void updateUtilityPanelDockableVisibility() {
+        // While an editor is maximised, the panels are out of the dock tree but still docked: docking them again
+        // would break the layout (e.g. on switching editors while maximising one of several tabs)
+        if (weDockableMap.values().stream().anyMatch(PanelDockable::isMaximized)) {
+            return;
+        }
         // Show Tool controls unless empty, and Property editor unless empty while Tool controls are shown.
         // Change only panels that are not in the desired state, as opening/closing rebuilds the split tree.
         boolean showToolControls = !toolControlsPanel.isEmpty();
