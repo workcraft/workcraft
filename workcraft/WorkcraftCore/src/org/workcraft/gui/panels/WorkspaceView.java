@@ -251,6 +251,12 @@ public class WorkspaceView extends JTree {
         }
     }
 
+    // Room for the wider of the marks, so that the names line up whichever mark a work has
+    private static int getMarkWidth(FontMetrics metrics) {
+        return Math.max(metrics.stringWidth(WorkspaceEntry.CHANGED_MARK),
+                metrics.stringWidth(WorkspaceEntry.NOT_WRITABLE_MARK));
+    }
+
     private static Map<WorkspaceEntry, String> getWorkLabels(Map<WorkspaceEntry, String> qualifiers) {
         Map<WorkspaceEntry, String> result = new HashMap<>();
         for (WorkspaceEntry we : Framework.getInstance().getWorkspace().getWorks()) {
@@ -530,7 +536,7 @@ public class WorkspaceView extends JTree {
                     Rectangle result = super.getNodeDimensions(value, row, depth, expanded, size);
                     if ((result != null) && isWorkNode(value)) {
                         // Parts of a work are indented under it, with their marks below the start of its name
-                        int markWidth = tree.getFontMetrics(tree.getFont()).stringWidth(WorkspaceEntry.CHANGED_MARK);
+                        int markWidth = getMarkWidth(tree.getFontMetrics(tree.getFont()));
                         result.x = (depth - 1) * markWidth;
                     }
                     return result;
@@ -593,6 +599,7 @@ public class WorkspaceView extends JTree {
     private final class WorkspaceCellRenderer extends DefaultTreeCellRenderer {
 
         private String mark = "";
+        private Color markColor = null;
         private int markX = 0;
         private boolean bullet = false;
 
@@ -641,9 +648,10 @@ public class WorkspaceView extends JTree {
                         }
                         // A temporary work is never marked, so it needs no room for the mark
                         if (!we.isTemporary()) {
-                            left += metrics.stringWidth(WorkspaceEntry.CHANGED_MARK);
+                            left += getMarkWidth(metrics);
                         }
                         mark = we.getTitleMark();
+                        markColor = we.isNotWritable() ? WorkspaceEntry.NOT_WRITABLE_MARK_COLOR : null;
                         markX = left - metrics.stringWidth(mark);
                     } else {
                         setText(we.getHtmlDetailedTitle());
@@ -660,7 +668,8 @@ public class WorkspaceView extends JTree {
             } else if (object instanceof File file) {
                 // An open work is mounted on its own, so it is found by its file
                 WorkspaceEntry we = file.isFile() ? Framework.getInstance().getWorkspace().getWork(file) : null;
-                setText(((we == null) ? "" : we.getTitleMark()) + file.getName());
+                String fileMark = (we == null) ? "" : we.getHtmlTitleMark();
+                setText("<html>" + fileMark + TextUtils.escapeHtml(file.getName()) + "</html>");
             }
             int vGap = SizeHelper.getCellVGap();
             setBorder(BorderFactory.createEmptyBorder(vGap, left, vGap, SizeHelper.getCellHGap()));
@@ -678,7 +687,7 @@ public class WorkspaceView extends JTree {
                 g.drawString(BULLET, SizeHelper.getCellHGap(), baseline);
             }
             if (!mark.isEmpty()) {
-                g.setColor(getForeground());
+                g.setColor((markColor != null) ? markColor : getForeground());
                 g.drawString(mark, markX, baseline);
             }
         }

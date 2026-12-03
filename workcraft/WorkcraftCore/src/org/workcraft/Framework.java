@@ -806,6 +806,8 @@ public final class Framework {
             we.saveDetached(file);
             return;
         }
+        // Write first, so that a failed save leaves the work at its old file
+        WorkUtils.saveModel(we.getModelEntry(), we.getResources(), file);
         Path<String> wsTo = workspace.mountWorkFile(file);
         if (!wsFrom.equals(wsTo)) {
             try {
@@ -814,7 +816,6 @@ public final class Framework {
                 LogUtils.logError(e.getMessage());
             }
         }
-        WorkUtils.saveModel(we.getModelEntry(), we.getResources(), file);
 
         we.setChanged(false);
         if (mainWindow != null) {

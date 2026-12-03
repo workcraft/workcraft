@@ -36,8 +36,41 @@ public class SaveMultipleWorkDialog extends ModalDialog<Void> {
         chooser.setBorder(GuiUtils.getTitledBorder("Select modified models to save:"));
         chooser.setFilterVisibility(false);
 
+        int changedCount = 0;
+        int nonWritableCount = 0;
+        Workspace workspace = Framework.getInstance().getWorkspace();
+        for (WorkspaceEntry we : workspace.getWorks()) {
+            if (we.isChanged()) {
+                changedCount++;
+                // Same check as for the mark, so the count matches the marked works
+                if (we.isNotWritable()) {
+                    chooser.setToolTip(we, "Not a writable file '" + workspace.getFile(we).getPath() + "'");
+                    nonWritableCount++;
+                }
+            }
+        }
+
         JPanel result = super.createContentPanel();
         result.setLayout(new BorderLayout());
+        if (nonWritableCount > 0) {
+            String mark = "'" + WorkspaceEntry.getHtmlNotWritableMark() + "'";
+            String message;
+            if (nonWritableCount == changedCount) {
+                message = "None of the " + nonWritableCount + " modified files can be written; "
+                        + "untick them to discard their changes.";
+            } else if (nonWritableCount == 1) {
+                message = "1 file cannot be written and is marked with " + mark + " below; "
+                        + "untick it to discard its changes.";
+            } else {
+                message = nonWritableCount + " files cannot be written and are marked with " + mark + " below; "
+                        + "untick them to discard their changes.";
+            }
+
+            Icon icon = UIManager.getIcon("OptionPane.warningIcon");
+            JLabel warningLabel = new JLabel("<html>" + message + "</html>", icon, SwingConstants.LEADING);
+            warningLabel.setBorder(GuiUtils.getEmptyBorder());
+            result.add(warningLabel, BorderLayout.NORTH);
+        }
         result.add(chooser, BorderLayout.CENTER);
         return result;
     }

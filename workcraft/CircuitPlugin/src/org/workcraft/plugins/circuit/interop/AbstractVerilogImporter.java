@@ -238,12 +238,13 @@ public abstract class AbstractVerilogImporter implements Importer {
         for (Circuit circuit : circuitFileNames.keySet()) {
             ModelEntry me = new ModelEntry(new CircuitDescriptor(), circuit);
             WorkspaceEntry we = framework.createWork(me, circuit.getTitle());
+            String fileName = circuitFileNames.get(circuit);
             try {
-                String fileName = circuitFileNames.get(circuit);
                 File file = FileUtils.getFileByAbsoluteOrRelativePath(fileName, dir);
                 framework.saveWork(we, file);
             } catch (SerialisationException e) {
-                e.printStackTrace();
+                LogUtils.logError("Cannot save module '" + circuit.getTitle() + "' to file '" + fileName + "': "
+                        + e.getMessage());
             }
         }
         String base = FileUtils.getFullPath(dir);
