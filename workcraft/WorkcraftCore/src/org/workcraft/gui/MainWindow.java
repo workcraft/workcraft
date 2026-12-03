@@ -95,7 +95,9 @@ public class MainWindow extends JFrame {
     public static final String TITLE_PLACEHOLDER = "";
     private static final String PREFIX_DOCUMENT = "Document";
     private static final String TITLE_CLOSE_WORK = "Close work";
-    private static final String BULLET = Character.toString(0x2022);
+    // Heading and the first items of a list in a dialog; the log gets the whole list
+    private static final int MAX_LISTED_LINES = 6;
+    private static final String DETAILS_IN_OUTPUT = "\n\nSee Output window for more details.";
     private static final String QUESTION_CANCEL_TASKS_AND_CLOSE = "Cancel them and close?";
     private static final String SYMBOL_INFO = Character.toString((char) 0x2709);
     private static final String SYMBOL_PROBLEM = Character.toString((char) 0x26A0);
@@ -1205,14 +1207,20 @@ public class MainWindow extends JFrame {
         }
         boolean single = errors.size() == 1;
         String message = single ? "Cannot save " + errors.iterator().next()
-                : "Cannot save " + errors.size() + " works:\n" + errors.stream()
-                        .map(error -> "  " + BULLET + " " + error)
-                        .collect(Collectors.joining("\n"));
+                : TextUtils.getTextWithBulletpoints("Cannot save " + errors.size() + " works", new ArrayList<>(errors));
 
+        // The log gets all the works, the dialog only the first ones
+        LogUtils.logError(message);
+        String shortMessage = TextUtils.getHeadAndTail(message, MAX_LISTED_LINES, 0);
+        if (!shortMessage.equals(message)) {
+            shortMessage += DETAILS_IN_OUTPUT;
+        }
         String question = single ? "\n\nClose without saving it?" : "\n\nClose without saving them?";
         if (!closing) {
-            DialogUtils.showError(message);
-        } else if (!DialogUtils.showConfirmError(message, question, DialogUtils.ERROR_TITLE, false)) {
+            DialogUtils.showMessage(shortMessage, DialogUtils.ERROR_TITLE, JOptionPane.ERROR_MESSAGE, false);
+        } else if (!DialogUtils.showConfirm(shortMessage, question, DialogUtils.ERROR_TITLE, false,
+                JOptionPane.ERROR_MESSAGE, false)) {
+
             throw new OperationCancelledException();
         }
     }
