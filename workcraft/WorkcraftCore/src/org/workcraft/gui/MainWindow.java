@@ -95,7 +95,9 @@ public class MainWindow extends JFrame {
     public static final String TITLE_PLACEHOLDER = "";
     private static final String PREFIX_DOCUMENT = "Document";
     private static final String TITLE_CLOSE_WORK = "Close work";
-    private static final String BULLET = Character.toString(0x2022);
+    // Heading and the first items of a list in a dialog; the log gets the whole list
+    private static final int MAX_LISTED_LINES = 6;
+    private static final String DETAILS_IN_OUTPUT = "\n\nSee Output window for more details.";
     private static final String QUESTION_CANCEL_TASKS_AND_CLOSE = "Cancel them and close?";
     private static final String SYMBOL_INFO = Character.toString((char) 0x2709);
     private static final String SYMBOL_PROBLEM = Character.toString((char) 0x26A0);
@@ -376,6 +378,10 @@ public class MainWindow extends JFrame {
         if (panelDockable != null) {
             DockingManager.toggleMaximized(panelDockable);
             panelDockable.setMaximized(!panelDockable.isMaximized());
+            // The panels are not updated while maximised, and the editor's tools may have changed meanwhile
+            if (!panelDockable.isMaximized()) {
+                updateUtilityPanelDockableVisibility();
+            }
         }
     }
 
@@ -388,6 +394,12 @@ public class MainWindow extends JFrame {
     }
 
     private void closeEditorPanelDockable(EditorPanelDockable editorPanelDockable, boolean promptSave) {
+        closeEditorPanelDockable(editorPanelDockable, promptSave, true);
+    }
+
+    private void closeEditorPanelDockable(EditorPanelDockable editorPanelDockable, boolean promptSave,
+            boolean refreshTitles) {
+
         GraphEditor editor = getEditor(editorPanelDockable);
         if (editor == null) {
             return;
@@ -412,7 +424,10 @@ public class MainWindow extends JFrame {
             }
             // A work is loaded only while it has an editor; a No to saving discards
             Framework.getInstance().closeWork(we);
-            refreshEditorTitles();
+            // Closing a work may change the labels of the others, e.g. of the same file name
+            if (refreshTitles) {
+                refreshEditorTitles();
+            }
             // Remove commands menu and update property editor panel
             if (currentEditor == editor) {
                 menu.setCommandsMenus(null);
@@ -952,6 +967,11 @@ public class MainWindow extends JFrame {
     }
 
     public void updateUtilityPanelDockableVisibility() {
+        // While an editor is maximised, the panels are out of the dock tree but still docked: docking them again
+        // would break the layout (e.g. on switching editors while maximising one of several tabs)
+        if (weDockableMap.values().stream().anyMatch(PanelDockable::isMaximized)) {
+            return;
+        }
         // Show Tool controls unless empty, and Property editor unless empty while Tool controls are shown.
         // Change only panels that are not in the desired state, as opening/closing rebuilds the split tree.
         boolean showToolControls = !toolControlsPanel.isEmpty();
@@ -1205,14 +1225,20 @@ public class MainWindow extends JFrame {
         }
         boolean single = errors.size() == 1;
         String message = single ? "Cannot save " + errors.iterator().next()
-                : "Cannot save " + errors.size() + " works:\n" + errors.stream()
-                        .map(error -> "  " + BULLET + " " + error)
-                        .collect(Collectors.joining("\n"));
+                : TextUtils.getTextWithBulletpoints("Cannot save " + errors.size() + " works", new ArrayList<>(errors));
 
+        // The log gets all the works, the dialog only the first ones
+        LogUtils.logError(message);
+        String shortMessage = TextUtils.getHeadAndTail(message, MAX_LISTED_LINES, 0);
+        if (!shortMessage.equals(message)) {
+            shortMessage += DETAILS_IN_OUTPUT;
+        }
         String question = single ? "\n\nClose without saving it?" : "\n\nClose without saving them?";
         if (!closing) {
-            DialogUtils.showError(message);
-        } else if (!DialogUtils.showConfirmError(message, question, DialogUtils.ERROR_TITLE, false)) {
+            DialogUtils.showMessage(shortMessage, DialogUtils.ERROR_TITLE, JOptionPane.ERROR_MESSAGE, false);
+        } else if (!DialogUtils.showConfirm(shortMessage, question, DialogUtils.ERROR_TITLE, false,
+                JOptionPane.ERROR_MESSAGE, false)) {
+
             throw new OperationCancelledException();
         }
     }
@@ -1302,12 +1328,17 @@ public class MainWindow extends JFrame {
     }
 
     public void refreshWorkspaceEntryTitles(Collection<WorkspaceEntry> wes) {
+        // Qualifiers of all works at once, as finding them per work takes quadratic time with many works
+        Map<WorkspaceEntry, String> qualifiers = WorkspaceUtils.getLabelQualifiers();
         for (WorkspaceEntry we : wes) {
             EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
             if ((editorPanelDockable != null) && !editorPanelDockable.isClosed()) {
-                String title = we.getHtmlDetailedTitle();
-                editorPanelDockable.setTitle(title);
-                DockingUtils.updateHeader(editorPanelDockable);
+                String title = we.getHtmlDetailedTitle(qualifiers.get(we));
+                // Only a changed title is updated, as updating the header of every tab is costly with many tabs
+                if (!title.equals(editorPanelDockable.getTitle())) {
+                    editorPanelDockable.setTitle(title);
+                    DockingUtils.updateHeader(editorPanelDockable);
+                }
             }
         }
         // The Workspace panel shows the same titles (e.g. with details set by a tool)
@@ -1370,12 +1401,16 @@ public class MainWindow extends JFrame {
                 togglePanelDockableMaximized(editorPanelDockable);
             }
         }
+        // The titles are refreshed once at the end, as refreshing them after each editor takes quadratic time
         for (EditorPanelDockable editorPanelDockable : editorPanelDockables) {
             try {
-                closeEditorPanelDockable(editorPanelDockable, false);
+                closeEditorPanelDockable(editorPanelDockable, false, false);
             } catch (ClassCastException ignored) {
                 // FIXME: Flexdock may throw ClassCast exception when closing Workcraft.
             }
+        }
+        if (!weDockableMap.isEmpty()) {
+            refreshEditorTitles();
         }
     }
 

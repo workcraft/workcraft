@@ -57,6 +57,11 @@ public class Workspace {
         List<String> names = Path.getPath(wsPath);
         MountTree current;
         synchronized (lock) {
+            // An exact mount, as of every opened work, is found without building the tree of all the mounts
+            File mountedFile = mounts.get(wsPath);
+            if (mountedFile != null) {
+                return mountedFile;
+            }
             current = new MountTree(getBaseDir(), mounts, Path.empty());
         }
         for (String name : names) {

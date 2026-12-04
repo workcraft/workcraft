@@ -9,8 +9,13 @@ import java.awt.*;
 
 public class DockableTab extends JPanel {
 
+    private final PanelDockable panelDockable;
+    private final String text;
+
     public DockableTab(PanelDockable panelDockable) {
         super();
+        this.panelDockable = panelDockable;
+        this.text = panelDockable.getTabText();
         setOpaque(false);
         setLayout(new BorderLayout());
         setFocusable(false);
@@ -20,7 +25,7 @@ public class DockableTab extends JPanel {
         buttonsPanel.setOpaque(false);
         buttonsPanel.setFocusable(false);
 
-        JLabel label = new JLabel(panelDockable.getTabText());
+        JLabel label = new JLabel(text);
         label.setFocusable(false);
         label.setOpaque(false);
         Font font = label.getFont();
@@ -49,6 +54,10 @@ public class DockableTab extends JPanel {
 
         add(label, BorderLayout.CENTER);
         add(buttonsPanel, BorderLayout.EAST);
+    }
+
+    public boolean shows(PanelDockable panelDockable) {
+        return (this.panelDockable == panelDockable) && text.equals(panelDockable.getTabText());
     }
 
 }
