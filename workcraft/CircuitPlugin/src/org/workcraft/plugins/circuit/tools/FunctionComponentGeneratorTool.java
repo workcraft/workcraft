@@ -133,12 +133,17 @@ public class FunctionComponentGeneratorTool extends NodeGeneratorTool {
     }
 
     private JPanel createTypeFilterPanel(final GraphEditor editor) {
-        JPanel result = new JPanel(GuiUtils.createNogapFlowLayout());
-        result.add(new JLabel("Type: "));
-        result.add(allTypeFilter);
-        result.add(combTypeFilter);
-        result.add(seqTypeFilter);
-        result.add(arbTypeFilter);
+        // Box layout packs buttons at their preferred width and shrinks their text when space is short
+        JPanel radioPanel = new JPanel();
+        radioPanel.setLayout(new BoxLayout(radioPanel, BoxLayout.X_AXIS));
+        for (JRadioButton button : List.of(allTypeFilter, combTypeFilter, seqTypeFilter, arbTypeFilter)) {
+            button.setMinimumSize(new Dimension(0, button.getPreferredSize().height));
+            radioPanel.add(button);
+        }
+        // No gap between label and buttons, as it was with the flow layout
+        JPanel result = new JPanel(new BorderLayout());
+        result.add(new JLabel("Type:"), BorderLayout.WEST);
+        result.add(radioPanel, BorderLayout.CENTER);
 
         ButtonGroup typeFilterGroup = new ButtonGroup();
         typeFilterGroup.add(allTypeFilter);
@@ -163,7 +168,7 @@ public class FunctionComponentGeneratorTool extends NodeGeneratorTool {
     private JPanel createPinsFilterPanel(final GraphEditor editor) {
         updatePinsFilter();
         pinsFilter.addChangeListener(event -> updateLibraryList(editor));
-        return GuiUtils.createLabeledComponent(pinsFilter, "Pins:  ");
+        return GuiUtils.createLabeledComponent(pinsFilter, "Pins:");
     }
 
     private JPanel createNameFilterPanel(final GraphEditor editor) {
