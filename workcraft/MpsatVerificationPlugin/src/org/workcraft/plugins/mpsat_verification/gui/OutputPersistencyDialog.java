@@ -194,7 +194,7 @@ public class OutputPersistencyDialog extends ModalDialog<OutputPersistencyDataPr
         });
         addExceptionSetButton.setEnabled(false);
         localSignalList.addListSelectionListener(event ->
-                addExceptionSetButton.setEnabled(!localSignalList.getSelectedValuesList().isEmpty()));
+                addExceptionSetButton.setEnabled(localSignalList.getSelectedValuesList().size() > 1));
 
         JPanel buttonPanel = new JPanel();
         buttonPanel.setLayout(new BoxLayout(buttonPanel, BoxLayout.Y_AXIS));
@@ -214,7 +214,7 @@ public class OutputPersistencyDialog extends ModalDialog<OutputPersistencyDataPr
         result.setLayout(GuiUtils.createBorderLayout());
         result.setBorder(GuiUtils.getEmptyBorder());
         result.add(new JLabel("<html>" +
-                        "Define sets of local signals that are allowed to disable each other.<br>" +
+                        "Define sets of 2 or more local signals that are allowed to disable each other.<br>" +
                         "</html>"),
                 BorderLayout.NORTH);
 
