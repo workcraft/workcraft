@@ -288,6 +288,56 @@ public class StgUtils {
         return null;
     }
 
+    /**
+     * Signal is an elementary cycle if its rising and falling transitions move a single token between two places
+     * that represent its low and high states. Transitions of other signals may only read these places, so the signal
+     * can always toggle.
+     */
+    public static boolean isElementaryCycle(StgModel stg, String signalRef) {
+        Collection<SignalTransition> signalTransitions = stg.getSignalTransitions(signalRef);
+        Set<SignalTransition.Direction> directions = new HashSet<>();
+        Place zeroPlace = null;
+        Place onePlace = null;
+        for (SignalTransition signalTransition : signalTransitions) {
+            Set<MathNode> preset = stg.getPreset(signalTransition);
+            Set<MathNode> postset = stg.getPostset(signalTransition);
+            if ((preset.size() != 1) || (postset.size() != 1)
+                    || !(preset.iterator().next() instanceof Place fromPlace)
+                    || !(postset.iterator().next() instanceof Place toPlace)) {
+                return false;
+            }
+
+            SignalTransition.Direction direction = signalTransition.getDirection();
+            if (direction == SignalTransition.Direction.TOGGLE) {
+                return false;
+            }
+            boolean isRise = direction == SignalTransition.Direction.PLUS;
+            Place lowPlace = isRise ? fromPlace : toPlace;
+            Place highPlace = isRise ? toPlace : fromPlace;
+            if (zeroPlace == null) {
+                zeroPlace = lowPlace;
+                onePlace = highPlace;
+            } else if ((zeroPlace != lowPlace) || (onePlace != highPlace)) {
+                return false;
+            }
+            directions.add(direction);
+        }
+        return (directions.size() == 2) && (zeroPlace != onePlace)
+                && (zeroPlace.getTokens() + onePlace.getTokens() == 1)
+                && isOnlyReadByOtherTransitions(stg, zeroPlace, signalTransitions)
+                && isOnlyReadByOtherTransitions(stg, onePlace, signalTransitions);
+    }
+
+    private static boolean isOnlyReadByOtherTransitions(StgModel stg, Place place,
+            Collection<SignalTransition> signalTransitions) {
+
+        Set<MathNode> preset = new HashSet<>(stg.getPreset(place));
+        preset.removeAll(signalTransitions);
+        Set<MathNode> postset = new HashSet<>(stg.getPostset(place));
+        postset.removeAll(signalTransitions);
+        return preset.equals(postset);
+    }
+
     public static Map<String, Boolean> getInitialState(StgModel stg, int timeout) {
         Map<String, Boolean> result = new HashMap<>();
         stg = copyStgPreserveSignals(stg);

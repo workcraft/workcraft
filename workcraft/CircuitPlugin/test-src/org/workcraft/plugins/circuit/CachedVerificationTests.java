@@ -9,8 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.workcraft.Framework;
 import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.plugins.circuit.commands.*;
+import org.workcraft.plugins.circuit.utils.CircuitUtils;
 import org.workcraft.plugins.circuit.utils.CircuitVerificationGoals;
 import org.workcraft.plugins.mpsat_verification.MpsatVerificationSettings;
+import org.workcraft.plugins.mpsat_verification.utils.CachedVerificationUtils;
 import org.workcraft.plugins.pcomp.PcompSettings;
 import org.workcraft.utils.BackendUtils;
 import org.workcraft.utils.DesktopApi;
@@ -18,6 +20,7 @@ import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.ModelHasher;
 import org.workcraft.utils.PackageUtils;
 import org.workcraft.utils.WorkspaceUtils;
+import org.workcraft.verification.CachedVerification;
 import org.workcraft.verification.VerificationGoal;
 import org.workcraft.verification.VerificationRecord;
 import org.workcraft.verification.VerificationResultStore;
@@ -29,6 +32,9 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -210,6 +216,129 @@ class CachedVerificationTests {
         copyResource("celement-deadlock.stg.work", environmentFile);
         Assertions.assertNull(new ConformationVerificationCommand().execute(we));
         Assertions.assertNull(new CombinedVerificationCommand().execute(we));
+
+        framework.closeWork(we);
+    }
+
+    /**
+     * Environment in .g format, where every signal of the circuit is an elementary cycle. Its hash cannot be
+     * obtained, so vacuous results are reported but not stored.
+     */
+    private File writeElementaryCycleEnvironment(Circuit circuit, File directory) throws IOException {
+        Set<String> inputs = CircuitUtils.getInputPortNames(circuit);
+        Set<String> outputs = CircuitUtils.getOutputPortNames(circuit);
+        List<String> lines = new ArrayList<>();
+        lines.add(".inputs " + String.join(" ", inputs));
+        lines.add(".outputs " + String.join(" ", outputs));
+        lines.add(".graph");
+        List<String> markedPlaces = new ArrayList<>();
+        List<String> signals = new ArrayList<>(inputs);
+        signals.addAll(outputs);
+        for (String signal : signals) {
+            lines.add(signal + "_0 " + signal + "+");
+            lines.add(signal + "+ " + signal + "_1");
+            lines.add(signal + "_1 " + signal + "-");
+            lines.add(signal + "- " + signal + "_0");
+            markedPlaces.add(signal + "_0");
+        }
+        lines.add(".marking {" + String.join(" ", markedPlaces) + "}");
+        lines.add(".end");
+        File result = new File(directory, "elementary.g");
+        Files.writeString(result.toPath(), String.join("\n", lines) + "\n");
+        return result;
+    }
+
+    @Test
+    void testElementaryCycleEnvironmentMakesConformationAndDeadlockVacuous()
+            throws DeserialisationException, URISyntaxException, IOException {
+
+        File directory = FileUtils.createTempDirectory("verification-cache-test-");
+        FileUtils.deleteOnExitRecursively(directory);
+        File circuitFile = new File(directory, "celement.circuit.work");
+        copyResource("celement.circuit.work", circuitFile);
+
+        Framework framework = Framework.getInstance();
+        WorkspaceEntry we = framework.loadWork(circuitFile);
+        Circuit circuit = WorkspaceUtils.getAs(we, Circuit.class);
+        circuit.setEnvironmentFile(writeElementaryCycleEnvironment(circuit, directory));
+        Assertions.assertTrue(CircuitVerificationGoals.CONFORMATION.isVacuousFor(we));
+        Assertions.assertTrue(CircuitVerificationGoals.DEADLOCK_FREENESS.isVacuousFor(we));
+        Assertions.assertFalse(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we));
+
+        disableTools();
+        Assertions.assertTrue(new ConformationVerificationCommand().execute(we));
+        Assertions.assertTrue(new DeadlockFreenessVerificationCommand().execute(we));
+        // Output persistency is still checked by the tool
+        Assertions.assertNull(new OutputPersistencyVerificationCommand().execute(we));
+        Assertions.assertNull(new CombinedVerificationCommand().execute(we));
+
+        // Free-running inputs withdraw the excitation of the C-element
+        enableTools();
+        Assertions.assertFalse(new CombinedVerificationCommand().execute(we));
+
+        framework.closeWork(we);
+    }
+
+    @Test
+    void testEnvironmentGatesMakeOutputPersistencyVacuous()
+            throws DeserialisationException, URISyntaxException, IOException {
+
+        File directory = FileUtils.createTempDirectory("verification-cache-test-");
+        FileUtils.deleteOnExitRecursively(directory);
+        File circuitFile = new File(directory, "celement.circuit.work");
+        copyResource("celement.circuit.work", circuitFile);
+        copyResource("celement.stg.work", new File(directory, "celement.stg.work"));
+
+        Framework framework = Framework.getInstance();
+        WorkspaceEntry we = framework.loadWork(circuitFile);
+        Circuit circuit = WorkspaceUtils.getAs(we, Circuit.class);
+        circuit.getFunctionComponents().forEach(component -> component.setIsEnvironment(true));
+
+        disableTools();
+        Assertions.assertTrue(new OutputPersistencyVerificationCommand().execute(we));
+        VerificationRecord record = new VerificationResultStore(we).getRecord(CircuitVerificationGoals.OUTPUT_PERSISTENCY);
+        Assertions.assertEquals(VerificationResultStore.VACUOUS_TOOL, record.tool());
+        // Other properties are still checked by the tool
+        Assertions.assertNull(new CombinedVerificationCommand().execute(we));
+
+        enableTools();
+        Assertions.assertTrue(new CombinedVerificationCommand().execute(we));
+        checkRecord(we, CircuitVerificationGoals.CONFORMATION, VerificationRecord.Outcome.PASS);
+        checkRecord(we, CircuitVerificationGoals.DEADLOCK_FREENESS, VerificationRecord.Outcome.PASS);
+
+        disableTools();
+        Assertions.assertTrue(new CombinedVerificationCommand().execute(we));
+
+        framework.closeWork(we);
+    }
+
+    @Test
+    void testAllVacuousGoalsAreReportedWithReasons()
+            throws DeserialisationException, URISyntaxException, IOException {
+
+        File directory = FileUtils.createTempDirectory("verification-cache-test-");
+        FileUtils.deleteOnExitRecursively(directory);
+        File circuitFile = new File(directory, "celement.circuit.work");
+        copyResource("celement.circuit.work", circuitFile);
+
+        Framework framework = Framework.getInstance();
+        WorkspaceEntry we = framework.loadWork(circuitFile);
+        Circuit circuit = WorkspaceUtils.getAs(we, Circuit.class);
+        circuit.setEnvironmentFile(writeElementaryCycleEnvironment(circuit, directory));
+        circuit.getFunctionComponents().forEach(component -> component.setIsEnvironment(true));
+
+        disableTools();
+        Assertions.assertTrue(new CombinedVerificationCommand().execute(we));
+        List<VerificationGoal> goals = CircuitVerificationGoals.getGoals(true, true, true, false);
+        CachedVerification cachedVerification = CachedVerificationUtils.create(we, goals,
+                CircuitVerificationGoals.getDependencies(we));
+
+        Assertions.assertTrue(cachedVerification.prepare(true, null));
+        String message = cachedVerification.getReusableMessage();
+        for (VerificationGoal goal : goals) {
+            Assertions.assertTrue(message.contains(goal.getTitle() + goal.getVacuitySuffix()), message);
+        }
+        Assertions.assertTrue(message.contains("(vacuously: free-running input in environment STG)"), message);
 
         framework.closeWork(we);
     }

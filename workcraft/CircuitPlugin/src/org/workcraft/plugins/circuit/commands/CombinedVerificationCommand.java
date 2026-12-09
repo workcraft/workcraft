@@ -18,9 +18,11 @@ import org.workcraft.tasks.TaskManager;
 import org.workcraft.utils.DialogUtils;
 import org.workcraft.utils.WorkspaceUtils;
 import org.workcraft.verification.CachedVerification;
+import org.workcraft.verification.VerificationGoal;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.io.File;
+import java.util.List;
 
 public class CombinedVerificationCommand
         extends AbstractVerificationCommand
@@ -84,7 +86,8 @@ public class CombinedVerificationCommand
         Stg envStg = StgUtils.loadOrImportStg(envFile);
         if (envStg != null) {
             boolean noDummies = envStg.getDummyTransitions().isEmpty();
-            if (!noDummies && checkPersistency) {
+            // Dummies do not matter if output persistency holds vacuously
+            if (!noDummies && checkPersistency && !CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we)) {
                 String message = "Output persistency can currently be checked only for environment STGs without dummies";
                 if (!checkConformation && !checkDeadlock) {
                     DialogUtils.showError(message);
@@ -122,8 +125,10 @@ public class CombinedVerificationCommand
         }
 
         // Goals that are verified in this run depend on the adjustments above
-        CachedVerification cachedVerification = CachedVerificationUtils.create(we,
-                CircuitVerificationGoals.getGoals(checkConformation, checkPersistency, checkDeadlock, false),
+        List<VerificationGoal> goals = CircuitVerificationGoals.getGoals(
+                checkConformation, checkPersistency, checkDeadlock, false);
+
+        CachedVerification cachedVerification = CachedVerificationUtils.create(we, goals,
                 CircuitVerificationGoals.getDependencies(we));
 
         if (CachedVerificationUtils.tryReuse(monitor, cachedVerification,
@@ -132,8 +137,14 @@ public class CombinedVerificationCommand
             return monitor;
         }
 
+        // Goals that hold vacuously are not checked, but are reported and cached together with the others
+        List<VerificationGoal> vacuousGoals = goals.stream().filter(goal -> goal.isVacuousFor(we)).toList();
+        checkConformation &= !vacuousGoals.contains(CircuitVerificationGoals.CONFORMATION);
+        checkPersistency &= !vacuousGoals.contains(CircuitVerificationGoals.OUTPUT_PERSISTENCY);
+        checkDeadlock &= !vacuousGoals.contains(CircuitVerificationGoals.DEADLOCK_FREENESS);
+
         TaskManager manager = Framework.getInstance().getTaskManager();
-        CheckTask task = new CheckTask(we, checkConformation, checkPersistency, checkDeadlock);
+        CheckTask task = new CheckTask(we, checkConformation, checkPersistency, checkDeadlock, vacuousGoals);
         String description = MpsatUtils.getToolchainDescription(we.getTitle());
         manager.queue(task, description, monitor);
         return monitor;

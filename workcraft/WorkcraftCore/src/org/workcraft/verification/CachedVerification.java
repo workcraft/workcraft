@@ -146,7 +146,10 @@ public class CachedVerification {
         if (holdsVacuously()) {
             // There is nothing to verify and, therefore, to re-run
             setRerunAction(null);
-            return findReusableRecords() || storeVacuousRecords();
+            if (!findReusableRecords()) {
+                storeVacuousRecords();
+            }
+            return true;
         }
         setRerunAction(rerun);
         return reuse && findReusableRecords();
@@ -158,20 +161,19 @@ public class CachedVerification {
 
     /**
      * Store the results of the goals that hold vacuously, and make them reusable. The records are used directly
-     * rather than looked up, as in GUI mode they may be stored later by the editor thread.
+     * rather than looked up, as in GUI mode they may be stored later by the editor thread. If a dependency cannot
+     * be hashed, then the results are reported without storing, as there is still nothing to verify.
      */
-    private boolean storeVacuousRecords() {
-        if (!dependenciesResolved) {
-            return false;
-        }
+    private void storeVacuousRecords() {
         List<VerificationRecord> records = new ArrayList<>();
         for (VerificationGoal goal : goals) {
             records.add(resultStore.createVacuousRecord(snapshot, goal, dependencySnapshot));
         }
-        putRecords(records);
+        if (dependenciesResolved) {
+            putRecords(records);
+        }
         reusableRecords.clear();
         reusableRecords.addAll(records);
-        return true;
     }
 
     /**
@@ -230,8 +232,11 @@ public class CachedVerification {
         if (isCombined()) {
             result.append("The following properties have been successfully verified:");
             for (int i = 0; i < goals.size(); i++) {
+                VerificationGoal goal = goals.get(i);
+                // Vacuity is decided for the current model, as combined commands store vacuous results as verified
+                String suffix = goal.isVacuousFor(we) ? goal.getVacuitySuffix() : "";
                 result.append(TextUtils.getBulletpoint(
-                        goals.get(i).getDescription(reusableRecords.get(i).exceptions())));
+                        goal.getDescription(reusableRecords.get(i).exceptions()) + suffix));
             }
         } else {
             result.append(reusableRecords.getFirst().message());

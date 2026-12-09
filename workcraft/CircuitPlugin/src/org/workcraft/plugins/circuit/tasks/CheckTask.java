@@ -5,6 +5,7 @@ import org.workcraft.plugins.circuit.Circuit;
 import org.workcraft.plugins.circuit.VisualCircuit;
 import org.workcraft.plugins.circuit.stg.CircuitToStgConverter;
 import org.workcraft.plugins.circuit.utils.ArbitrationUtils;
+import org.workcraft.plugins.circuit.utils.CircuitVerificationGoals;
 import org.workcraft.plugins.circuit.utils.ScanUtils;
 import org.workcraft.plugins.mpsat_verification.presets.VerificationParameters;
 import org.workcraft.plugins.mpsat_verification.tasks.*;
@@ -26,6 +27,7 @@ import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.SortUtils;
 import org.workcraft.utils.TextUtils;
 import org.workcraft.utils.WorkspaceUtils;
+import org.workcraft.verification.VerificationGoal;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.io.File;
@@ -38,12 +40,23 @@ public class CheckTask implements Task<VerificationChainOutput> {
     private final boolean checkConformation;
     private final boolean checkPersistency;
     private final boolean checkDeadlock;
+    private final Collection<VerificationGoal> vacuousGoals;
 
     public CheckTask(WorkspaceEntry we, boolean checkConformation, boolean checkPersistency, boolean checkDeadlock) {
+        this(we, checkConformation, checkPersistency, checkDeadlock, Collections.emptyList());
+    }
+
+    /**
+     * @param vacuousGoals goals that hold vacuously: they are not checked, but are reported as verified
+     */
+    public CheckTask(WorkspaceEntry we, boolean checkConformation, boolean checkPersistency, boolean checkDeadlock,
+            Collection<VerificationGoal> vacuousGoals) {
+
         this.we = we;
         this.checkConformation = checkConformation;
         this.checkPersistency = checkPersistency;
         this.checkDeadlock = checkDeadlock;
+        this.vacuousGoals = vacuousGoals;
     }
 
     @Override
@@ -300,6 +313,8 @@ public class CheckTask implements Task<VerificationChainOutput> {
         List<String> details = new ArrayList<>();
         if (checkConformation) {
             details.add("Conformation");
+        } else if (vacuousGoals.contains(CircuitVerificationGoals.CONFORMATION)) {
+            details.add("Conformation" + CircuitVerificationGoals.CONFORMATION.getVacuitySuffix());
         }
         if (checkPersistency) {
             String detail = "Output persistency";
@@ -308,10 +323,13 @@ public class CheckTask implements Task<VerificationChainOutput> {
                 detail += " with exceptions (" + TextUtils.getShortenedItems(skipSignals) + ")";
             }
             details.add(detail);
-
+        } else if (vacuousGoals.contains(CircuitVerificationGoals.OUTPUT_PERSISTENCY)) {
+            details.add("Output persistency" + CircuitVerificationGoals.OUTPUT_PERSISTENCY.getVacuitySuffix());
         }
         if (checkDeadlock) {
             details.add("Deadlock freeness");
+        } else if (vacuousGoals.contains(CircuitVerificationGoals.DEADLOCK_FREENESS)) {
+            details.add("Deadlock freeness" + CircuitVerificationGoals.DEADLOCK_FREENESS.getVacuitySuffix());
         }
         if (details.isEmpty()) {
             return "";
