@@ -13,11 +13,12 @@ def coverageProjects = subprojects.findAll {
 
 evaluationDependsOnChildren()
 
+def coverageSourceDirs = coverageProjects.sourceSets.main.allSource.srcDirs
+
 tasks.register('jacocoRootReport', JacocoReport) {
     dependsOn(coverageProjects*.test)
 
-    sourceDirectories.from = coverageProjects.sourceSets.main.allSource.srcDirs
-    additionalSourceDirs.from = coverageProjects.sourceSets.main.allSource.srcDirs
+    sourceDirectories.from = coverageSourceDirs
     classDirectories.from = coverageProjects.sourceSets.main.output
     executionData.from = coverageProjects.jacocoTestReport.executionData
 
@@ -46,7 +47,7 @@ afterEvaluate {
 }
 
 coveralls {
-    sourceDirs = coverageProjects.sourceSets.main.allSource.srcDirs.flatten()
+    sourceDirs = coverageSourceDirs.flatten()
     jacocoReportPath = layout.buildDirectory.file('reports/jacoco/jacocoRootReport/jacocoRootReport.xml').get().asFile.path
 }
 
