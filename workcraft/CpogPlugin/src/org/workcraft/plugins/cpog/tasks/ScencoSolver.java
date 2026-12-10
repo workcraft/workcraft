@@ -154,7 +154,6 @@ public class ScencoSolver {
 
         ArrayList<String> args = new ArrayList<>();
         if ((cpogBuilder.writeCpogIntoFile(m, scenarios, scenarioFile, encodingFile, settings)) != 0) {
-            FileUtils.deleteOnExitRecursively(directory);
             args.add("ERROR");
             args.add("Error on writing scenario file.");
             args.add("Workcraft error");
@@ -166,7 +165,6 @@ public class ScencoSolver {
         if (settings.isAbcFlag()) {
             File f = new File(abcTool);
             if (!f.exists() || f.isDirectory()) {
-                FileUtils.deleteOnExitRecursively(directory);
                 args.add("ERROR");
                 args.add(MSG_ABC_NOT_PRESENT);
                 args.add(ACCESS_SCENCO_ERROR);
@@ -176,7 +174,6 @@ public class ScencoSolver {
                 gateLibFlag = "-lib";
                 f = new File(gatesLibrary);
                 if (!f.exists() || f.isDirectory()) {
-                    FileUtils.deleteOnExitRecursively(directory);
                     args.add("ERROR");
                     args.add(MSG_GATE_LIB_NOT_PRESENT);
                     args.add(ACCESS_SCENCO_ERROR);
@@ -200,7 +197,6 @@ public class ScencoSolver {
 
             solution = cpogBuilder.satBasedRun(pr, vars, instance, settings.getCircuitSize());
             if (solution == null) {
-                FileUtils.deleteOnExitRecursively(directory);
                 we.cancelMemento();
                 args.add("ERROR");
                 args.add(MSG_SAT_BASED_ERROR);
@@ -319,141 +315,136 @@ public class ScencoSolver {
         String[] optFormulaeArcs = new String[n * n];
         String[] arcNames = new String[n * n];
 
-        try {
-            for (int i = 0; i < outputLines.length; i++) {
-                if (settings.isVerboseMode()) {
-                    System.out.println(outputLines[i]);
+        for (int i = 0; i < outputLines.length; i++) {
+            if (settings.isVerboseMode()) {
+                System.out.println(outputLines[i]);
+            }
+
+            // Read Optimal Encoding
+            if (outputLines[i].contains("MIN: ")) {
+
+                StringTokenizer string = new StringTokenizer(outputLines[i], " ");
+                int j = 0;
+                string.nextElement();
+                while (j < m) {
+                    optEnc[j++] = (String) string.nextElement();
                 }
+            }
 
-                // Read Optimal Encoding
-                if (outputLines[i].contains("MIN: ")) {
-
-                    StringTokenizer string = new StringTokenizer(outputLines[i], " ");
-                    int j = 0;
-                    string.nextElement();
-                    while (j < m) {
-                        optEnc[j++] = (String) string.nextElement();
-                    }
-                }
-
-                // Read Optimal Formulae
-                if (outputLines[i].contains(".start_formulae")) {
-                    i++;
-                    v = 0;
-                    a = 0;
-                    while (!outputLines[i].contains(".end_formulae")) {
-                        if (settings.isVerboseMode()) {
-                            System.out.println(outputLines[i]);
-                        }
-                        StringTokenizer st2 = new StringTokenizer(outputLines[i], ",");
-                        String el = (String) st2.nextElement();
-                        if ("V".equals(el)) { //formula of a vertex
-                            String vertexName = (String) st2.nextElement();
-                            if (!EncoderSettings.GO_SIGNAL.equals(vertexName) && !EncoderSettings.DONE_SIGNAL.equals(vertexName)) {
-                                optVertices[v] = vertexName;
-                                st2.nextElement();
-                                optFormulaeVertices[v++] = (String) st2.nextElement();
-                            }
-                        } else {
-                            optSources[a] = (String) st2.nextElement();
-                            optDests[a] = (String) st2.nextElement();
-                            arcNames[a] = optSources[a] + "->" + optDests[a];
-                            st2.nextElement();
-                            optFormulaeArcs[a++] = (String) st2.nextElement();
-                        }
-                        i++;
-                    }
-
-                }
-
-                // Read statistics
-                if (outputLines[i].contains(".statistics")) {
-                    i++;
-                    while (!outputLines[i].contains(".end_statistics")) {
+            // Read Optimal Formulae
+            if (outputLines[i].contains(".start_formulae")) {
+                i++;
+                v = 0;
+                a = 0;
+                while (!outputLines[i].contains(".end_formulae")) {
+                    if (settings.isVerboseMode()) {
                         System.out.println(outputLines[i]);
-                        i++;
                     }
-                }
-            }
-
-            if (settings.getGenMode() != GenerationMode.SCENCO) {
-                freeVariables = optEnc[0].length();
-            } else {
-                freeVariables = settings.getBits();
-            }
-
-            // Print controller
-            cpogBuilder.printController(m, resultDirectoryPath, optEnc);
-
-            Encoding solution = null;
-
-            // READ OUTPUT OF SCENCO INSTANTIATING THE OPTIMAL ENCODING SOLUTION
-            // AND CONNECTING IT TO EACH VISUAL VERTEX EXPLOITING A MAP
-            System.out.println("Op-code selected for graphs:");
-            for (int i = 0; i < m; i++) {
-                optEnc[i] = optEnc[i].replace('-', 'X');
-                String name;
-                if (scenarios.get(i).getLabel().isEmpty()) {
-                    name = "CPOG " + i;
-                } else {
-                    name = scenarios.get(i).getLabel();
-                }
-                System.out.println(name + ": " + optEnc[i]);
-            }
-
-            solution = new Encoding(null, null);
-            BooleanFormula[] formulas = new BooleanFormula[v + a];
-
-            if (settings.getGenMode() == GenerationMode.OLD_SYNT) {
-                vars = new Variable[freeVariables + pr];
-                for (int i = 0; i < freeVariables; i++) vars[i] = cpog.createVisualVariable().getReferencedComponent();
-                for (int i = 0; i < pr; i++) vars[freeVariables + i] = predicatives[i].getReferencedComponent();
-            }
-
-            // Set optimal formulae to graphs
-            try {
-                cpogBuilder.connectFormulaeToVisualVertex(v, a, vars, formulaeName, optFormulaeVertices,
-                        optVertices, optFormulaeArcs, arcNames);
-            } catch (ParseException e) {
-                e.printStackTrace();
-            }
-
-            //Set formulas
-            solution.setFormulas(formulas);
-
-            // Set optimal encoding to graphs
-            boolean[][] optEncoding = new boolean[m][];
-            for (int i = 0; i < m; i++) {
-                optEncoding[i] = new boolean[freeVariables + pr];
-                for (int j = 0; j < freeVariables; j++) {
-                    optEncoding[i][j] = (optEnc[i].charAt(j) != '0') && (optEnc[i].charAt(j) != '-');
-                }
-                for (int j = freeVariables; j < freeVariables + pr; j++) {
-                    optEncoding[i][j] = false;
+                    StringTokenizer st2 = new StringTokenizer(outputLines[i], ",");
+                    String el = (String) st2.nextElement();
+                    if ("V".equals(el)) { //formula of a vertex
+                        String vertexName = (String) st2.nextElement();
+                        if (!EncoderSettings.GO_SIGNAL.equals(vertexName) && !EncoderSettings.DONE_SIGNAL.equals(vertexName)) {
+                            optVertices[v] = vertexName;
+                            st2.nextElement();
+                            optFormulaeVertices[v++] = (String) st2.nextElement();
+                        }
+                    } else {
+                        optSources[a] = (String) st2.nextElement();
+                        optDests[a] = (String) st2.nextElement();
+                        arcNames[a] = optSources[a] + "->" + optDests[a];
+                        st2.nextElement();
+                        optFormulaeArcs[a++] = (String) st2.nextElement();
+                    }
+                    i++;
                 }
 
             }
-            solution.setCode(optEncoding);
 
-            boolean[][] encoding = solution.getCode();
-
-            // CREATE RESULT PART
-            VisualScenario resultCpog = cpog.createVisualScenario();
-            resultCpog.setLabel("Composition");
-            VisualVertex[] vertices = new VisualVertex[n];
-
-            //INSTANTIATING THE ENCODING INTO GRAPHS IN WORKCRAFT
-            cpogBuilder.instantiateEncoding(m, freeVariables, scenarios, vars, encoding, pr,
-                    events, vertices, cpog, resultCpog, positions, count, formulaeName);
-
-            // Building CPOG
-            cpogBuilder.buildCpog(n, m, constraints, cpog, vertices, formulaeName);
-
-            we.saveMemento();
-        } finally {
-            // clean up temporary files
-            FileUtils.deleteOnExitRecursively(directory);
+            // Read statistics
+            if (outputLines[i].contains(".statistics")) {
+                i++;
+                while (!outputLines[i].contains(".end_statistics")) {
+                    System.out.println(outputLines[i]);
+                    i++;
+                }
+            }
         }
+
+        if (settings.getGenMode() != GenerationMode.SCENCO) {
+            freeVariables = optEnc[0].length();
+        } else {
+            freeVariables = settings.getBits();
+        }
+
+        // Print controller
+        cpogBuilder.printController(m, resultDirectoryPath, optEnc);
+
+        Encoding solution = null;
+
+        // READ OUTPUT OF SCENCO INSTANTIATING THE OPTIMAL ENCODING SOLUTION
+        // AND CONNECTING IT TO EACH VISUAL VERTEX EXPLOITING A MAP
+        System.out.println("Op-code selected for graphs:");
+        for (int i = 0; i < m; i++) {
+            optEnc[i] = optEnc[i].replace('-', 'X');
+            String name;
+            if (scenarios.get(i).getLabel().isEmpty()) {
+                name = "CPOG " + i;
+            } else {
+                name = scenarios.get(i).getLabel();
+            }
+            System.out.println(name + ": " + optEnc[i]);
+        }
+
+        solution = new Encoding(null, null);
+        BooleanFormula[] formulas = new BooleanFormula[v + a];
+
+        if (settings.getGenMode() == GenerationMode.OLD_SYNT) {
+            vars = new Variable[freeVariables + pr];
+            for (int i = 0; i < freeVariables; i++) vars[i] = cpog.createVisualVariable().getReferencedComponent();
+            for (int i = 0; i < pr; i++) vars[freeVariables + i] = predicatives[i].getReferencedComponent();
+        }
+
+        // Set optimal formulae to graphs
+        try {
+            cpogBuilder.connectFormulaeToVisualVertex(v, a, vars, formulaeName, optFormulaeVertices,
+                    optVertices, optFormulaeArcs, arcNames);
+        } catch (ParseException e) {
+            e.printStackTrace();
+        }
+
+        //Set formulas
+        solution.setFormulas(formulas);
+
+        // Set optimal encoding to graphs
+        boolean[][] optEncoding = new boolean[m][];
+        for (int i = 0; i < m; i++) {
+            optEncoding[i] = new boolean[freeVariables + pr];
+            for (int j = 0; j < freeVariables; j++) {
+                optEncoding[i][j] = (optEnc[i].charAt(j) != '0') && (optEnc[i].charAt(j) != '-');
+            }
+            for (int j = freeVariables; j < freeVariables + pr; j++) {
+                optEncoding[i][j] = false;
+            }
+
+        }
+        solution.setCode(optEncoding);
+
+        boolean[][] encoding = solution.getCode();
+
+        // CREATE RESULT PART
+        VisualScenario resultCpog = cpog.createVisualScenario();
+        resultCpog.setLabel("Composition");
+        VisualVertex[] vertices = new VisualVertex[n];
+
+        //INSTANTIATING THE ENCODING INTO GRAPHS IN WORKCRAFT
+        cpogBuilder.instantiateEncoding(m, freeVariables, scenarios, vars, encoding, pr,
+                events, vertices, cpog, resultCpog, positions, count, formulaeName);
+
+        // Building CPOG
+        cpogBuilder.buildCpog(n, m, constraints, cpog, vertices, formulaeName);
+
+        we.saveMemento();
     }
 
     private void instantiateParameters() {

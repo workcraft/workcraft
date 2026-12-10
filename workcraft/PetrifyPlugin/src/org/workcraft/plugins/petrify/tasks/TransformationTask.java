@@ -122,7 +122,6 @@ public class TransformationTask implements Task<TransformationOutput>, ExternalP
         } catch (Throwable e) {
             throw new RuntimeException(e);
         } finally {
-            FileUtils.deleteOnExitRecursively(directory);
             we.cancelMemento();
         }
     }

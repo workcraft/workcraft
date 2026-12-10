@@ -5,11 +5,13 @@ import org.mozilla.javascript.RhinoException;
 import org.mozilla.javascript.WrappedException;
 import org.workcraft.exceptions.OperationCancelledException;
 import org.workcraft.gui.MainWindow;
+import org.workcraft.tasks.TaskManager;
 import org.workcraft.utils.DesktopApi;
 import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.JarUtils;
 import org.workcraft.utils.LogUtils;
 import org.workcraft.workspace.FileFilters;
+import org.workcraft.workspace.WorkspaceEntry;
 
 import javax.swing.*;
 import java.io.*;
@@ -24,6 +26,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 public class Console {
+
+    private static final long TASK_CANCEL_TIMEOUT_MS = 5000;
 
     static {
         // Enable font antialiasing
@@ -212,6 +216,10 @@ public class Console {
 
     @SuppressWarnings("PMD.DoNotTerminateVM")
     private static void processShutdownRequest() {
+        // GUI shutdown asks the user and cancels the tasks itself
+        if (!Framework.getInstance().isInGuiMode()) {
+            cancelRunningTasks();
+        }
         try {
             SwingUtilities.invokeAndWait(() -> {
                 try {
@@ -224,6 +232,29 @@ public class Console {
             });
         } catch (InterruptedException | InvocationTargetException e) {
             System.err.println(e.getMessage());
+        }
+    }
+
+    private static void cancelRunningTasks() {
+        TaskManager taskManager = Framework.getInstance().getTaskManager();
+        Collection<WorkspaceEntry> busyWes = taskManager.getBusyWorks();
+        if (busyWes.isEmpty()) {
+            return;
+        }
+        LogUtils.logMessage("Cancelling running tasks...");
+        busyWes.forEach(taskManager::cancelTasks);
+        // Give the tasks time to stop their tools and register their temporary files for deletion on exit
+        long deadline = System.currentTimeMillis() + TASK_CANCEL_TIMEOUT_MS;
+        while (!taskManager.getBusyWorks().isEmpty() && (System.currentTimeMillis() < deadline)) {
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        if (!taskManager.getBusyWorks().isEmpty()) {
+            LogUtils.logWarning("Exiting with tasks still running");
         }
     }
 

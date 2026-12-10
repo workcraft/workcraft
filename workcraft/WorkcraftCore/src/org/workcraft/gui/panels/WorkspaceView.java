@@ -184,11 +184,6 @@ public class WorkspaceView extends JTree {
             }
 
             @Override
-            public void workspaceSaved() {
-                refresh();
-            }
-
-            @Override
             public void workspaceLoaded() {
                 refresh();
             }
@@ -497,8 +492,7 @@ public class WorkspaceView extends JTree {
         Object object = getObjectAt(event.getPoint());
         String text = null;
         if (object instanceof WorkspaceEntry we) {
-            File file = Framework.getInstance().getWorkspace().getFile(we);
-            text = ((file != null) && file.isFile()) ? TextUtils.escapeHtml(file.getAbsolutePath()) : "Not saved";
+            text = TextUtils.escapeHtml(WorkspaceUtils.getFileHint(we));
             if (Framework.getInstance().getTaskManager().getBusyWorks().contains(we)) {
                 text += "<br>Running tasks";
             }

@@ -4,7 +4,6 @@ import org.workcraft.interop.ExternalProcessListener;
 import org.workcraft.plugins.shutters.ShuttersSettings;
 import org.workcraft.tasks.*;
 import org.workcraft.utils.ExecutableUtils;
-import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.LogUtils;
 import org.workcraft.workspace.WorkspaceEntry;
 
@@ -42,7 +41,6 @@ public class ShuttersTask implements Task<ShuttersOutput>, ExternalProcessListen
 
         // Handling the result
         if (result.isCancel()) {
-            FileUtils.deleteOnExitRecursively(tmpDir);
             we.cancelMemento();
             return Result.cancel();
         }
@@ -54,7 +52,6 @@ public class ShuttersTask implements Task<ShuttersOutput>, ExternalProcessListen
             return Result.success(shuttersOutput);
         }
 
-        FileUtils.deleteOnExitRecursively(tmpDir);
         we.cancelMemento();
         return Result.failure(shuttersOutput);
     }
@@ -85,7 +82,6 @@ public class ShuttersTask implements Task<ShuttersOutput>, ExternalProcessListen
         // Espresso related arguments
         f = new File(ExecutableUtils.getAbsoluteCommandPath(ShuttersSettings.getEspressoCommand()));
         if (!f.exists() || f.isDirectory()) {
-            FileUtils.deleteOnExitRecursively(tmpDir);
             args.add("ERROR");
             args.add(MSG_ESPRESSO_NOT_PRESENT);
             args.add(ACCESS_SHUTTERS_ERROR);

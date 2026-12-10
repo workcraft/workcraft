@@ -80,7 +80,6 @@ class CachedVerificationTests {
         String[] environmentHashes = new String[2];
         for (int i = 0; i < 2; i++) {
             File directory = FileUtils.createTempDirectory("verification-cache-test-");
-            FileUtils.deleteOnExitRecursively(directory);
             File circuitFile = new File(directory, "celement.circuit.work");
             copyResource("celement.circuit.work", circuitFile);
             copyResource("celement.stg.work", new File(directory, "celement.stg.work"));
@@ -114,7 +113,6 @@ class CachedVerificationTests {
             throws DeserialisationException, URISyntaxException, IOException {
 
         File directory = FileUtils.createTempDirectory("verification-cache-test-");
-        FileUtils.deleteOnExitRecursively(directory);
         File circuitFile = new File(directory, "celement.circuit.work");
         File environmentFile = new File(directory, "celement.stg.work");
         copyResource("celement.circuit.work", circuitFile);
@@ -149,7 +147,6 @@ class CachedVerificationTests {
             throws DeserialisationException, URISyntaxException, IOException {
 
         File directory = FileUtils.createTempDirectory("verification-cache-test-");
-        FileUtils.deleteOnExitRecursively(directory);
         File circuitFile = new File(directory, "celement.circuit.work");
         copyResource("celement.circuit.work", circuitFile);
         copyResource("celement.stg.work", new File(directory, "celement.stg.work"));
@@ -195,7 +192,6 @@ class CachedVerificationTests {
             throws DeserialisationException, URISyntaxException, IOException {
 
         File directory = FileUtils.createTempDirectory("verification-cache-test-");
-        FileUtils.deleteOnExitRecursively(directory);
         File circuitFile = new File(directory, "celement.circuit.work");
         File environmentFile = new File(directory, "celement.stg.work");
         copyResource("celement.circuit.work", circuitFile);
@@ -253,7 +249,6 @@ class CachedVerificationTests {
             throws DeserialisationException, URISyntaxException, IOException {
 
         File directory = FileUtils.createTempDirectory("verification-cache-test-");
-        FileUtils.deleteOnExitRecursively(directory);
         File circuitFile = new File(directory, "celement.circuit.work");
         copyResource("celement.circuit.work", circuitFile);
 
@@ -284,7 +279,6 @@ class CachedVerificationTests {
             throws DeserialisationException, URISyntaxException, IOException {
 
         File directory = FileUtils.createTempDirectory("verification-cache-test-");
-        FileUtils.deleteOnExitRecursively(directory);
         File circuitFile = new File(directory, "celement.circuit.work");
         copyResource("celement.circuit.work", circuitFile);
         copyResource("celement.stg.work", new File(directory, "celement.stg.work"));
@@ -317,7 +311,6 @@ class CachedVerificationTests {
             throws DeserialisationException, URISyntaxException, IOException {
 
         File directory = FileUtils.createTempDirectory("verification-cache-test-");
-        FileUtils.deleteOnExitRecursively(directory);
         File circuitFile = new File(directory, "celement.circuit.work");
         copyResource("celement.circuit.work", circuitFile);
 

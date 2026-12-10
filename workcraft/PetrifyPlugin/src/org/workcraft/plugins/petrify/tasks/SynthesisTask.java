@@ -171,7 +171,6 @@ public class SynthesisTask implements Task<SynthesisOutput>, ExternalProcessList
         } catch (IOException e) {
             throw new RuntimeException(e);
         } finally {
-            FileUtils.deleteOnExitRecursively(directory);
             we.cancelMemento();
         }
     }

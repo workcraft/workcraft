@@ -248,7 +248,6 @@ class CachedVerificationTests {
     void testResultsSurviveSaveAndLoad() throws DeserialisationException, SerialisationException {
         Framework framework = Framework.getInstance();
         File directory = FileUtils.createTempDirectory("verification-cache-test-");
-        FileUtils.deleteOnExitRecursively(directory);
         WorkspaceEntry we = loadWork("vme.stg.work");
         Assertions.assertTrue(new CombinedVerificationCommand().execute(we));
 

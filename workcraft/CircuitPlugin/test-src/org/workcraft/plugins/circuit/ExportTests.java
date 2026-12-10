@@ -87,7 +87,6 @@ class ExportTests {
         Assertions.assertEquals(psHeader, FileUtils.readHeaderUtf8(psFile, psHeader.length()));
 
         framework.closeWork(we);
-        FileUtils.deleteOnExitRecursively(directory);
     }
 
 }

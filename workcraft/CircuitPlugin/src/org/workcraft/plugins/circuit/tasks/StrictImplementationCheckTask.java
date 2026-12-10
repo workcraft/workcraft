@@ -148,8 +148,6 @@ public class StrictImplementationCheckTask implements Task<VerificationChainOutp
 
         } catch (Throwable e) {
             return new Result<>(e);
-        } finally {
-            FileUtils.deleteOnExitRecursively(directory);
         }
     }
 

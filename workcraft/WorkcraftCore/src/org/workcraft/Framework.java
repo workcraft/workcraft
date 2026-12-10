@@ -895,10 +895,6 @@ public final class Framework {
         }
     }
 
-    public void loadWorkspace(File file) throws DeserialisationException {
-        workspace.load(file);
-    }
-
     public File getFileByAbsoluteOrRelativePath(String path) {
         return FileUtils.getFileByAbsoluteOrRelativePath(path, getWorkingDirectory());
     }

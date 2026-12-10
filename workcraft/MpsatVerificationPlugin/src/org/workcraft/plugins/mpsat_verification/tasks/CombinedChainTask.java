@@ -46,7 +46,6 @@ public class CombinedChainTask implements Task<CombinedChainOutput> {
             chain.andOnSuccess(payload -> unfoldNet(payload, monitor, directory), 0.5);
             chain.andOnSuccess(payload -> verifyPropertyList(payload, monitor, directory), 9.0);
             chain.andOnSuccess(payload -> runExtraTask(payload, monitor), 1.0);
-            chain.andThen(() -> FileUtils.deleteOnExitRecursively(directory));
             result = chain.process();
         }
         return result;

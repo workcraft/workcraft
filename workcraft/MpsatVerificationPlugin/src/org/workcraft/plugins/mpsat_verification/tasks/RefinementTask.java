@@ -89,7 +89,6 @@ public class RefinementTask implements Task<VerificationChainOutput> {
             chain.andOnSuccess(payload -> composeInterfaces(payload, monitor, directory), 0.2);
             chain.andOnSuccess(payload -> exportComposition(payload, monitor, directory), 0.3);
             chain.andOnSuccess(payload -> verifyProperty(payload, monitor, directory), 1.0);
-            chain.andThen(() -> FileUtils.deleteOnExitRecursively(directory));
             result = chain.process();
         }
         return result;

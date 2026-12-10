@@ -107,7 +107,6 @@ class ExportTests {
         Assertions.assertEquals(dotHeader, FileUtils.readHeaderUtf8(dotFile, dotHeader.length()));
 
         framework.closeWork(we);
-        FileUtils.deleteOnExitRecursively(directory);
     }
 
 }

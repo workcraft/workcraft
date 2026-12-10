@@ -47,6 +47,7 @@ public class PanelDockable extends AbstractDockable {
     // The tabbed pane that the listeners are added to, so they are not looked up among those of all its tabs
     private JTabbedPane listenedTabbedPane = null;
     private boolean closed = false;
+    private String toolTip = null;
 
     public PanelDockable(ContentPanel contentPanel, String persistentID) {
         super(persistentID);
@@ -123,6 +124,21 @@ public class PanelDockable extends AbstractDockable {
 
     public String getTitle() {
         return contentPanel.getTitle();
+    }
+
+    /**
+     * Shown on the header of a standalone or maximised panel; a tab copies it to its tabbed pane (see DockingUtils),
+     * as a tooltip on the tab component itself would take the clicks that select the tab.
+     */
+    public void setToolTip(String toolTip) {
+        this.toolTip = toolTip;
+        if (contentPanel.getHeader() instanceof JComponent header) {
+            header.setToolTipText(toolTip);
+        }
+    }
+
+    public String getToolTip() {
+        return toolTip;
     }
 
     public void processTabEvents() {

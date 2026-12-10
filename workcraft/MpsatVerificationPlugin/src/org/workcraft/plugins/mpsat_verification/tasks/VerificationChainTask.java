@@ -34,7 +34,6 @@ public class VerificationChainTask implements Task<VerificationChainOutput> {
             Chain<VerificationChainOutput> chain = new Chain<>(this::init, monitor);
             chain.andOnSuccess(payload -> exportNet(payload, monitor, directory), 0.1);
             chain.andOnSuccess(payload -> verifyProperty(payload, monitor, directory), 1.0);
-            chain.andThen(() -> FileUtils.deleteOnExitRecursively(directory));
             result = chain.process();
         }
         return result;

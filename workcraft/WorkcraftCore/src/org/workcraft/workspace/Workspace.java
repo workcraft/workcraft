@@ -1,18 +1,10 @@
 package org.workcraft.workspace;
 
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.gui.workspace.Path;
 import org.workcraft.types.LinkedTwoWayMap;
 import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.LogUtils;
-import org.workcraft.utils.XmlUtils;
-import org.xml.sax.SAXException;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
@@ -27,30 +19,18 @@ public class Workspace {
     // files are only used under this lock; listeners are called after releasing it, so they may call back
     private final Object lock = new Object();
     private final Map<Path<String>, File> mounts = new HashMap<>();
-    private final Map<Path<String>, File> permanentMounts = new HashMap<>();
+    // Directories linked by the user, as opposed to the temporary mounts of opened work files
+    private final Set<Path<String>> permanentMounts = new HashSet<>();
     private final LinkedTwoWayMap<Path<String>, WorkspaceEntry> openFiles = new LinkedTwoWayMap<>();
     private final List<WorkspaceListener> workspaceListeners = new CopyOnWriteArrayList<>();
-    private volatile boolean temporary = true;
-    private volatile boolean changed = false;
-    private volatile File workspaceFile;
+
+    // Root of the paths of new works, whose files do not exist until saved; nothing is written there, so the
+    // directory is not created (a unique name keeps every such file missing)
+    private final File baseDir = new File(System.getProperty("java.io.tmpdir"),
+            "workcraft-workspace-" + UUID.randomUUID());
 
     public Workspace() {
-        try {
-            // Create temporary file, then remove it and create directory with the same name
-            File baseDir = File.createTempFile("workspace", "");
-            if (!baseDir.delete() || !baseDir.mkdir()) {
-                throw new RuntimeException("Cannot create temporary workspace directory " + baseDir.getAbsolutePath());
-            }
-            workspaceFile = new File(baseDir, "workspace.works");
-            baseDir.deleteOnExit();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-        addMount(Path.empty(), getBaseDir(), true);
-    }
-
-    private File getBaseDir() {
-        return workspaceFile.getParentFile();
+        addMount(Path.empty(), baseDir, true);
     }
 
     public File getFile(Path<String> wsPath) {
@@ -62,7 +42,7 @@ public class Workspace {
             if (mountedFile != null) {
                 return mountedFile;
             }
-            current = new MountTree(getBaseDir(), mounts, Path.empty());
+            current = new MountTree(baseDir, mounts, Path.empty());
         }
         for (String name : names) {
             current = current.getSubtree(name);
@@ -133,11 +113,7 @@ public class Workspace {
         }
         mounts.put(path, file.getAbsoluteFile());
         if (!temporary) {
-            final Path<String> relative = getRelative(getBaseDir(), file);
-            if (relative != null) {
-                file = new File(relative.toString().replace("/", File.pathSeparator));
-            }
-            permanentMounts.put(path, file);
+            permanentMounts.add(path);
         }
     }
 
@@ -163,7 +139,8 @@ public class Workspace {
         if ((desiredName == null) || desiredName.isEmpty()) {
             desiredName = "Untitled";
         }
-        int i = 1;
+        // The unnumbered name counts as the first, so the second is "Untitled 2"
+        int i = 2;
         int dotIndex = desiredName.lastIndexOf(".");
         String name;
         String ext;
@@ -236,7 +213,7 @@ public class Workspace {
 
     public List<Path<String>> getPermanentMountPaths() {
         synchronized (lock) {
-            return new ArrayList<>(permanentMounts.keySet());
+            return new ArrayList<>(permanentMounts);
         }
     }
 
@@ -253,7 +230,7 @@ public class Workspace {
         if ((path == null) || !Path.root(EXTERNAL_PATH).equals(path.getParent())) {
             return false;
         }
-        return mounts.containsKey(path) && !permanentMounts.containsKey(path);
+        return mounts.containsKey(path) && !permanentMounts.contains(path);
     }
 
     public List<WorkspaceEntry> getWorks() {
@@ -280,156 +257,22 @@ public class Workspace {
         workspaceListeners.remove(l);
     }
 
-    public boolean isChanged() {
-        return changed;
-    }
-
-    public void load(File workspaceFile) throws DeserialisationException {
-        clear();
-        this.workspaceFile = workspaceFile;
-        try {
-            Document doc = XmlUtils.loadDocument(workspaceFile);
-            Element root = doc.getDocumentElement();
-
-            if (!"workcraft-workspace".equals(root.getNodeName())) {
-                throw new DeserialisationException("not a Workcraft workspace file");
-            }
-            List<Element> mounts = XmlUtils.getChildElements("mount", root);
-            for (Element mountElement : mounts) {
-                final String mountPoint = mountElement.getAttribute("mountPoint");
-                final String filePath = mountElement.getAttribute("filePath");
-                File file = new File(filePath);
-                if (!file.isAbsolute()) {
-                    file = new File(getBaseDir(), file.getPath());
-                }
-                addMount(Path.fromString(mountPoint), file, false);
-            }
-            addMount(Path.empty(), getBaseDir(), true);
-            setTemporary(false);
-        } catch (SAXException | IOException e) {
-            throw new DeserialisationException(e);
-        }
-        fireWorkspaceChanged();
-    }
-
-    public void clear() {
-        synchronized (lock) {
-            if (!openFiles.isEmpty()) {
-                throw new RuntimeException("Current Workspace has some open files. Must close them before loading.");
-            }
-            mounts.clear();
-            permanentMounts.clear();
-        }
-        fireWorkspaceChanged();
-    }
-
-    public void save() {
-        writeWorkspaceFile(workspaceFile);
-    }
-
-    public void saveAs(File newFile) {
-        File newBaseDir = newFile.getParentFile();
-        if (!newBaseDir.exists()) {
-            if (!newBaseDir.mkdirs()) {
-                throw new RuntimeException("Cannot create directory " + newBaseDir.getAbsolutePath());
-            }
-        }
-        if (!newBaseDir.isDirectory()) {
-            throw new RuntimeException("Workspace must be saved to a directory, not a file.");
-        }
-        try {
-            for (File file : FileUtils.getDirectoryFiles(getBaseDir())) {
-                if (!file.getAbsoluteFile().equals(workspaceFile.getAbsoluteFile())) {
-                    FileUtils.copyAll(file, newBaseDir);
-                }
-            }
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-        writeWorkspaceFile(newFile);
-        setWorkspaceFile(newFile);
-    }
-
-    private void setWorkspaceFile(File file) {
-        synchronized (lock) {
-            workspaceFile = file;
-            Path<String> empty = Path.empty();
-            mounts.remove(empty);
-            addMountLocked(empty, getBaseDir(), temporary);
-        }
-        fireWorkspaceChanged();
-    }
-
-    private void writeWorkspaceFile(File file) {
-        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-        Document doc;
-        DocumentBuilder db;
-        try {
-            db = dbf.newDocumentBuilder();
-            doc = db.newDocument();
-        } catch (ParserConfigurationException e) {
-            System.err.println(e.getMessage());
-            return;
-        }
-
-        Element root = doc.createElement("workcraft-workspace");
-        doc.appendChild(root);
-
-        Map<Path<String>, File> mountsToWrite;
-        synchronized (lock) {
-            mountsToWrite = new HashMap<>(permanentMounts);
-        }
-        for (Entry<Path<String>, File> mountEntry : mountsToWrite.entrySet()) {
-            Element e = doc.createElement("mount");
-            e.setAttribute("mountPoint", mountEntry.getKey().toString());
-            e.setAttribute("filePath", mountEntry.getValue().getPath());
-            root.appendChild(e);
-        }
-
-        try {
-            XmlUtils.saveDocument(doc, file);
-            changed = false;
-            fireWorkspaceSaved();
-            setTemporary(false);
-        } catch (IOException e) {
-            System.err.println(e.getMessage());
-        }
-    }
-
-    public void fireWorkspaceSaved() {
-        changed = false;
-        for (WorkspaceListener listener : workspaceListeners) {
-            listener.workspaceSaved();
-        }
-    }
-
     public void fireEntryAdded(WorkspaceEntry we) {
-        changed = true;
         for (WorkspaceListener listener : workspaceListeners) {
             listener.entryAdded(we);
         }
     }
 
     public void fireEntryRemoved(WorkspaceEntry we) {
-        changed = true;
         for (WorkspaceListener listener : workspaceListeners) {
             listener.entryRemoved(we);
         }
     }
 
     public void fireEntryChanged(WorkspaceEntry we) {
-        changed = true;
         for (WorkspaceListener listener : workspaceListeners) {
             listener.entryChanged(we);
         }
-    }
-
-    public boolean isTemporary() {
-        return temporary;
-    }
-
-    public void setTemporary(boolean temporary) {
-        this.temporary = temporary;
     }
 
     /**
@@ -491,11 +334,9 @@ public class Workspace {
         File mountFrom = mounts.get(from);
         if (mountFrom != null) {
             mounts.remove(from);
-            final File perm = permanentMounts.get(from);
             mounts.put(to, mountFrom);
-            if (perm != null) {
-                permanentMounts.remove(from);
-                permanentMounts.put(to, perm);
+            if (permanentMounts.remove(from)) {
+                permanentMounts.add(to);
             }
         }
     }
@@ -543,10 +384,6 @@ public class Workspace {
         synchronized (lock) {
             return openFiles.getValue(path);
         }
-    }
-
-    public File getWorkspaceFile() {
-        return workspaceFile;
     }
 
     public Path<String> getPath(WorkspaceEntry entry) {

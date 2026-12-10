@@ -3,7 +3,6 @@ package org.workcraft.plugins.shutters.tasks;
 import org.workcraft.interop.ExternalProcessListener;
 import org.workcraft.plugins.shutters.ShuttersSettings;
 import org.workcraft.tasks.*;
-import org.workcraft.utils.FileUtils;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.io.File;
@@ -12,12 +11,10 @@ import java.util.ArrayList;
 public class LtscatTask implements Task<LtscatOutput>, ExternalProcessListener {
 
     private final WorkspaceEntry we;
-    private final File tmpDir;
     private final File scriptFile;
 
-    public LtscatTask(WorkspaceEntry we, File tmpDir, File scriptFile) {
+    public LtscatTask(WorkspaceEntry we, File scriptFile) {
         this.we = we;
-        this.tmpDir = tmpDir;
         this.scriptFile = scriptFile;
     }
 
@@ -35,7 +32,6 @@ public class LtscatTask implements Task<LtscatOutput>, ExternalProcessListener {
 
         // Handling the result
         if (result.isCancel()) {
-            FileUtils.deleteOnExitRecursively(tmpDir);
             we.cancelMemento();
             return Result.cancel();
         }
@@ -47,7 +43,6 @@ public class LtscatTask implements Task<LtscatOutput>, ExternalProcessListener {
             return Result.success(ltscatOutput);
         }
 
-        FileUtils.deleteOnExitRecursively(tmpDir);
         we.cancelMemento();
         return Result.failure(ltscatOutput);
     }

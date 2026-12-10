@@ -85,8 +85,6 @@ public class SpotChainTask implements Task<SpotChainOutput> {
             return Result.success(new SpotChainOutput(ltl2tgbaResult, mpsatResult));
         } catch (Throwable e) {
             return new Result<>(e);
-        } finally {
-            FileUtils.deleteOnExitRecursively(directory);
         }
     }
 

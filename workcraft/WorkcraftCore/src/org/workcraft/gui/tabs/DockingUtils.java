@@ -113,6 +113,7 @@ public class DockingUtils {
 
                 tabbedPane.setTabComponentAt(tabIndex, new DockableTab(panelDockable));
             }
+            tabbedPane.setToolTipTextAt(tabIndex, panelDockable.getToolTip());
         }
     }
 
