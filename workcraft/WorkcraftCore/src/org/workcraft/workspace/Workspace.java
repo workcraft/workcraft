@@ -139,7 +139,8 @@ public class Workspace {
         if ((desiredName == null) || desiredName.isEmpty()) {
             desiredName = "Untitled";
         }
-        int i = 1;
+        // The unnumbered name counts as the first, so the second is "Untitled 2"
+        int i = 2;
         int dotIndex = desiredName.lastIndexOf(".");
         String name;
         String ext;
