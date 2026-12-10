@@ -6,11 +6,15 @@ import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.channels.WritableByteChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,6 +27,18 @@ public class FileUtils {
     private static final Pattern ENV_VAR_PATTERN = Pattern.compile("^.*(\\$\\{([^${}]+)}).*$");
     private static final int VAR_GROUP = 1;
     private static final int VAR_NAME_GROUP = 2;
+
+    // Deleted with all their content on exit: deleteOnExit skips a directory that is not empty, as happens to one
+    // whose files are written after it is registered
+    private static final Set<File> TEMP_DIRECTORIES = ConcurrentHashMap.newKeySet();
+
+    static {
+        try {
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> TEMP_DIRECTORIES.forEach(FileUtils::deleteTree)));
+        } catch (IllegalStateException ignored) {
+            // Loaded during shutdown: nothing can be registered any more
+        }
+    }
 
     public static void copyFile(File inFile, File outFile) throws IOException {
         File parent = outFile.getParentFile();
@@ -127,6 +143,9 @@ public class FileUtils {
         return createTempDirectory(getCorrectTempPrefix(null));
     }
 
+    /**
+     * A new directory in the temporary directory, deleted with all its content on a normal exit.
+     */
     public static File createTempDirectory(String prefix) {
         File tempDir;
         String errorMessage = "Cannot create a temporary directory with prefix '" + prefix + "'.";
@@ -141,7 +160,7 @@ public class FileUtils {
         if (!tempDir.mkdir()) {
             throw new RuntimeException(errorMessage);
         }
-        tempDir.deleteOnExit();
+        TEMP_DIRECTORIES.add(tempDir);
         return tempDir;
     }
 
@@ -278,6 +297,56 @@ public class FileUtils {
         return result;
     }
 
+    private static void deleteTree(File root) {
+        Path rootPath = root.toPath();
+        try {
+            Files.walkFileTree(rootPath, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                    // The walk enters a Windows junction (reported as other, not as a link), so it is removed
+                    // without visiting its target, which lies outside the tree
+                    if (!dir.equals(rootPath) && (attrs.isOther() || attrs.isSymbolicLink())) {
+                        deleteQuietly(dir);
+                        return FileVisitResult.SKIP_SUBTREE;
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                    deleteQuietly(file);
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException e) {
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult postVisitDirectory(Path dir, IOException e) {
+                    deleteQuietly(dir);
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (IOException ignored) {
+            // As deleteOnExit, leave what cannot be deleted (e.g. a file still open in another process)
+        }
+    }
+
+    private static void deleteQuietly(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ignored) {
+            // Left behind, see deleteTree
+        }
+    }
+
+    /**
+     * @deprecated directories of createTempDirectory are deleted with all their content on exit anyway; a file of
+     * createTempFile is registered for deletion on exit already.
+     */
+    @Deprecated
     public static void deleteOnExitRecursively(File file) {
         if (file != null) {
             // Note that deleteOnExit() for a directory needs to be called BEFORE the deletion of its content.
