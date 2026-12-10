@@ -31,7 +31,6 @@ public final class MpsatUtils {
         MpsatSyntaxCheckTask task = new MpsatSyntaxCheckTask(verificationParameters, directory);
         TaskManager manager = Framework.getInstance().getTaskManager();
         Result<? extends ExternalProcessOutput> result = manager.execute(task, "Checking REACH assertion syntax");
-        FileUtils.deleteOnExitRecursively(directory);
 
         if (result.isSuccess()) {
             String message = "Property is syntactically correct";

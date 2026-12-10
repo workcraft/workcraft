@@ -74,7 +74,6 @@ public class AtacsTask implements Task<AtacsOutput>, ExternalProcessListener {
         ExternalProcessTask task = new ExternalProcessTask(command, directory, printStdout, printStderr);
         SubtaskMonitor<ExternalProcessOutput> subtaskMonitor = new SubtaskMonitor<>(monitor);
         Result<? extends ExternalProcessOutput> result = task.run(subtaskMonitor);
-        FileUtils.deleteOnExitRecursively(directory);
 
         ExternalProcessOutput output = result.getPayload();
         if ((result.isSuccess()) && (output != null)) {

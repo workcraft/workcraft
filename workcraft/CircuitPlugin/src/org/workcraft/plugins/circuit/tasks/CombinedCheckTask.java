@@ -145,8 +145,6 @@ public class CombinedCheckTask implements Task<CombinedChainOutput> {
                     devExportResult, pcompResult, unfoldingResult, mpsatResultList, verificationParametersList));
         } catch (Throwable e) {
             return new Result<>(e);
-        } finally {
-            FileUtils.deleteOnExitRecursively(directory);
         }
     }
 

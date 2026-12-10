@@ -11,12 +11,9 @@ import org.workcraft.plugins.circuit.verilog.VerilogModule;
 import org.workcraft.tasks.BasicProgressMonitor;
 import org.workcraft.tasks.Result;
 import org.workcraft.utils.DialogUtils;
-import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.WorkspaceUtils;
 import org.workcraft.workspace.ModelEntry;
 import org.workcraft.workspace.WorkspaceEntry;
-
-import java.io.File;
 
 public class ScencoResultHandler extends BasicProgressMonitor<ScencoOutput> {
     public static final String INTERNAL_ERROR_MSG = "Internal error. Contact developers at " + Info.getHomepage();
@@ -65,10 +62,6 @@ public class ScencoResultHandler extends BasicProgressMonitor<ScencoOutput> {
                     System.out.println(s);
                 }
             }
-
-            //Removing temporary files
-            final File dir = solver.getDirectory();
-            FileUtils.deleteOnExitRecursively(dir);
 
             //Display the error
             DialogUtils.showError(errorMessage);

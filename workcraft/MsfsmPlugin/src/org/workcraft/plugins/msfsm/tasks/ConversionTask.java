@@ -85,7 +85,6 @@ public class ConversionTask implements Task<ConversionOutput>, ExternalProcessLi
 
             return Result.exception(result.getCause());
         } finally {
-            FileUtils.deleteOnExitRecursively(directory);
             we.cancelMemento();
         }
     }

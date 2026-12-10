@@ -52,7 +52,6 @@ public class LtscatResultHandler extends AbstractResultHandler<LtscatOutput>  {
                 try (InputStream inputStream = new FileInputStream(file)) {
                     model = importer.deserialiseStg(inputStream);
                 } catch (Exception e1) {
-                    FileUtils.deleteOnExitRecursively(tmpDir);
                     e1.printStackTrace();
                 }
 
@@ -66,7 +65,7 @@ public class LtscatResultHandler extends AbstractResultHandler<LtscatOutput>  {
             // calling shutters
             final TaskManager taskManager = framework.getTaskManager();
             final ShuttersTask shuttersTask = new ShuttersTask(we, tmpDir);
-            final ShuttersResultHandler shuttersResult = new ShuttersResultHandler(tmpDir);
+            final ShuttersResultHandler shuttersResult = new ShuttersResultHandler();
             taskManager.queue(shuttersTask, "Shutters - process windows", shuttersResult);
 
         } else if (result.isFailure()) {

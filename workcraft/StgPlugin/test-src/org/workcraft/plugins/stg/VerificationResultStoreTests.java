@@ -67,7 +67,6 @@ class VerificationResultStoreTests {
         // Only work files are supported, any other file cannot be hashed
         Assertions.assertNull(ModelHasher.getFileHash(getResourceFile("buffer-name_clash.g")));
         File unreadableFile = FileUtils.createTempFile("verification-cache-test-", ".work");
-        FileUtils.deleteOnExitRecursively(unreadableFile);
         Assertions.assertNull(ModelHasher.getFileHash(unreadableFile));
 
         Framework.getInstance().closeWork(we);
@@ -136,7 +135,6 @@ class VerificationResultStoreTests {
     void testHashSurvivesSaveAndLoad() throws DeserialisationException, SerialisationException {
         Framework framework = Framework.getInstance();
         File directory = FileUtils.createTempDirectory("verification-cache-test-");
-        FileUtils.deleteOnExitRecursively(directory);
         WorkspaceEntry we = loadVmeWork();
         String hash = ModelHasher.getMathHash(we);
 
@@ -220,7 +218,6 @@ class VerificationResultStoreTests {
     void testRecordsSurviveSaveAndLoad() throws DeserialisationException, SerialisationException {
         Framework framework = Framework.getInstance();
         File directory = FileUtils.createTempDirectory("verification-cache-test-");
-        FileUtils.deleteOnExitRecursively(directory);
         WorkspaceEntry we = loadVmeWork();
         VerificationResultStore store = new VerificationResultStore(we);
         File dependencyFile = new File(new File(directory, "dependencies"), "env.stg.work");

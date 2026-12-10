@@ -117,8 +117,6 @@ class SubstitutionRulesTests {
         Assertions.assertEquals(FileUtils.readAllText(vTsmcbcdFile), FileUtils.readAllText(vTsmcbcdTsmcbcdFile));
 
         framework.closeWork(vTsmcbcdWe);
-        FileUtils.deleteOnExitRecursively(tmpDirectory);
     }
-
 
 }

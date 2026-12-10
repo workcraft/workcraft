@@ -151,7 +151,6 @@ public class XmasSettings extends AbstractModelSettings {
                     System.err.println("Failed to create temporary VXM executable: " + e.getMessage());
                 }
             }
-            FileUtils.deleteOnExitRecursively(vxmTempDirectory);
             // Visit all files to put them in the deletion queue on application close
             getTempVxmCommandFile();
             getTempVxmVsettingsFile();

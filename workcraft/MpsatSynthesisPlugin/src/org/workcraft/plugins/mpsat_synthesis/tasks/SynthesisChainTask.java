@@ -90,8 +90,6 @@ public class SynthesisChainTask implements Task<SynthesisChainOutput> {
             return Result.success(new SynthesisChainOutput(exportResult, mpsatResult, synthesisMode));
         } catch (Throwable e) {
             return new Result<>(e);
-        } finally {
-            FileUtils.deleteOnExitRecursively(directory);
         }
     }
 

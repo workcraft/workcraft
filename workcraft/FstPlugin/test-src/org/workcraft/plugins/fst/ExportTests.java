@@ -50,7 +50,6 @@ class ExportTests {
         Assertions.assertEquals(sgHeader, FileUtils.readHeaderUtf8(sgFile, sgHeader.length()));
 
         framework.closeWork(we);
-        FileUtils.deleteOnExitRecursively(directory);
     }
 
 }

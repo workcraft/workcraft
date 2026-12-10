@@ -123,8 +123,6 @@ public class CheckTask implements Task<VerificationChainOutput> {
 
         } catch (Throwable e) {
             return new Result<>(e);
-        } finally {
-            FileUtils.deleteOnExitRecursively(directory);
         }
     }
 

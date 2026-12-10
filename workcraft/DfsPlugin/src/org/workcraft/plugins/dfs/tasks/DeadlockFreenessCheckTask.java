@@ -90,8 +90,6 @@ public class DeadlockFreenessCheckTask implements Task<VerificationChainOutput> 
                     "Dataflow is deadlock-free"));
         } catch (Throwable e) {
             return new Result<>(e);
-        } finally {
-            FileUtils.deleteOnExitRecursively(directory);
         }
     }
 

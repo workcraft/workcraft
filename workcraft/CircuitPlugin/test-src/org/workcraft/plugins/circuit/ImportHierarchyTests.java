@@ -77,7 +77,6 @@ class ImportHierarchyTests {
         Assertions.assertEquals(getModuleData(expectedVerilog), getModuleData(actualVerilog));
 
         framework.closeWork(we);
-        FileUtils.deleteOnExitRecursively(tmpDirectory);
     }
 
     private Map<String, Integer> getModuleData(String text) {
