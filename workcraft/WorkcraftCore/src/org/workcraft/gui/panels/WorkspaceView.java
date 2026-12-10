@@ -184,11 +184,6 @@ public class WorkspaceView extends JTree {
             }
 
             @Override
-            public void workspaceSaved() {
-                refresh();
-            }
-
-            @Override
             public void workspaceLoaded() {
                 refresh();
             }

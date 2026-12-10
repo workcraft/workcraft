@@ -13,9 +13,6 @@ public class WorkspaceListener implements EventListener {
     public void entryRemoved(WorkspaceEntry we) {
     }
 
-    public void workspaceSaved() {
-    }
-
     public void workspaceLoaded() {
     }
 
