@@ -97,6 +97,17 @@ public class VerificationGoal {
         return (vacuity != null) && vacuity.test(we);
     }
 
+    public String getVacuityReason() {
+        return vacuityReason;
+    }
+
+    /**
+     * Suffix of the goal description in a list of verified properties, if the goal holds vacuously.
+     */
+    public String getVacuitySuffix() {
+        return " (vacuously" + ((vacuityReason == null) ? ")" : ": " + vacuityReason + ")");
+    }
+
     /**
      * Message of the result of the goal that holds vacuously.
      */

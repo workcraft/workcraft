@@ -1,7 +1,11 @@
 package org.workcraft.plugins.circuit.utils;
 
 import org.workcraft.plugins.circuit.Circuit;
+import org.workcraft.plugins.circuit.CircuitComponent;
 import org.workcraft.plugins.circuit.FunctionComponent;
+import org.workcraft.plugins.stg.Stg;
+import org.workcraft.plugins.stg.utils.StgUtils;
+import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.SortUtils;
 import org.workcraft.utils.WorkspaceUtils;
 import org.workcraft.verification.VerificationDependency;
@@ -10,6 +14,7 @@ import org.workcraft.workspace.WorkspaceEntry;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +35,9 @@ public final class CircuitVerificationGoals {
 
     public static final VerificationGoal CONFORMATION = new VerificationGoal(
             "circuit.conformation", "Conformation to environment", FLAT_CIRCUIT_APPLICABILITY)
-            .setOrder(10).setDependencies(CircuitVerificationGoals::getDependencies);
+            .setOrder(10).setDependencies(CircuitVerificationGoals::getDependencies)
+            .setVacuity(CircuitVerificationGoals::hasElementaryCycleOutputs,
+                    "all outputs are free-running in environment STG");
 
     /**
      * Output persistency ignores scan-out and auxiliary output ports. They are recognised by names, and the
@@ -39,16 +46,25 @@ public final class CircuitVerificationGoals {
     public static final VerificationGoal OUTPUT_PERSISTENCY = new VerificationGoal(
             "circuit.output-persistency", "Output persistency", true,
             FLAT_CIRCUIT_APPLICABILITY, CircuitVerificationGoals::getOutputPersistencyExceptions)
-            .setOrder(20).setDependencies(CircuitVerificationGoals::getDependencies);
+            .setOrder(20).setDependencies(CircuitVerificationGoals::getDependencies)
+            .setVacuity(CircuitVerificationGoals::hasOnlyEnvironmentComponents,
+                    "all gates are treated as environment");
 
+    /**
+     * An input that is an elementary cycle in the environment STG can always toggle, so the system never deadlocks.
+     */
     public static final VerificationGoal DEADLOCK_FREENESS = new VerificationGoal(
             "circuit.deadlock-freeness", "Deadlock freeness", FLAT_CIRCUIT_APPLICABILITY)
-            .setOrder(30).setDependencies(CircuitVerificationGoals::getDependencies);
+            .setOrder(30).setDependencies(CircuitVerificationGoals::getDependencies)
+            .setVacuity(CircuitVerificationGoals::hasElementaryCycleInput,
+                    "free-running input in environment STG");
 
     public static final VerificationGoal DETERMINISED_DEADLOCK_FREENESS = new VerificationGoal(
             "circuit.determinised-deadlock-freeness", "Deadlock freeness after determinisation",
             FLAT_CIRCUIT_APPLICABILITY)
-            .setOrder(40).setDependencies(CircuitVerificationGoals::getDependencies);
+            .setOrder(40).setDependencies(CircuitVerificationGoals::getDependencies)
+            .setVacuity(CircuitVerificationGoals::hasElementaryCycleInput,
+                    "free-running input in environment STG");
 
     /**
      * The circuit is a refinement of its environment STG, which is used as the specification.
@@ -86,6 +102,34 @@ public final class CircuitVerificationGoals {
         Circuit circuit = WorkspaceUtils.getAs(we, Circuit.class);
         return (circuit != null) && circuit.getFunctionComponents().stream()
                 .anyMatch(component -> component.getRefinementFile() != null);
+    }
+
+    private static boolean hasOnlyEnvironmentComponents(WorkspaceEntry we) {
+        Collection<FunctionComponent> components = WorkspaceUtils.getAs(we, Circuit.class).getFunctionComponents();
+        return !components.isEmpty() && components.stream().allMatch(CircuitComponent::getIsEnvironment);
+    }
+
+    /**
+     * Signal types of the environment STG are ignored, as verification takes them from the circuit interface.
+     */
+    private static boolean hasElementaryCycleOutputs(WorkspaceEntry we) {
+        Circuit circuit = WorkspaceUtils.getAs(we, Circuit.class);
+        Stg envStg = loadEnvironmentStg(circuit);
+        return (envStg != null) && CircuitUtils.getOutputPortNames(circuit).stream()
+                .allMatch(signal -> StgUtils.isElementaryCycle(envStg, signal));
+    }
+
+    private static boolean hasElementaryCycleInput(WorkspaceEntry we) {
+        Circuit circuit = WorkspaceUtils.getAs(we, Circuit.class);
+        Stg envStg = loadEnvironmentStg(circuit);
+        return (envStg != null) && CircuitUtils.getInputPortNames(circuit).stream()
+                .anyMatch(signal -> StgUtils.isElementaryCycle(envStg, signal));
+    }
+
+    private static Stg loadEnvironmentStg(Circuit circuit) {
+        // A missing environment is a valid state, so it must not be reported as a loading error
+        File envFile = circuit.getEnvironmentFile();
+        return FileUtils.isReadableFile(envFile) ? StgUtils.loadOrImportStg(envFile) : null;
     }
 
     private static String getOutputPersistencyExceptions(WorkspaceEntry we) {

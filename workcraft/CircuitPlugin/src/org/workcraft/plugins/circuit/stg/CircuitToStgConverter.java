@@ -258,7 +258,7 @@ public class CircuitToStgConverter {
                 // Warn about undefined set/reset functions, if they are expected
                 if ((setFunc == null) && (resetFunc == null) && driver.isPin() && expectFunctionForDriverPin) {
                     LogUtils.logWarning("Driver pin '" + driverRef + "' does not have set/reset function " +
-                            "and is considered free running.");
+                            "and is considered free-running.");
                 }
             }
 

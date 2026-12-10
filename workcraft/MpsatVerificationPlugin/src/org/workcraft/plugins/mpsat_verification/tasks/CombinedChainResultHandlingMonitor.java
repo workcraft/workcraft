@@ -1,5 +1,6 @@
 package org.workcraft.plugins.mpsat_verification.tasks;
 
+import org.workcraft.plugins.mpsat_verification.StgVerificationGoals;
 import org.workcraft.plugins.mpsat_verification.presets.VerificationMode;
 import org.workcraft.plugins.mpsat_verification.presets.VerificationParameters;
 import org.workcraft.plugins.mpsat_verification.utils.OutcomeUtils;
@@ -17,7 +18,8 @@ import java.util.List;
 
 public class CombinedChainResultHandlingMonitor extends AbstractChainResultHandlingMonitor<CombinedChainOutput> {
 
-    private static final String MUTEX_PROTOCOL_VACUOUS_PROPERTY_DESCRIPTION = "Mutex protocol (vacuously)";
+    private static final String MUTEX_PROTOCOL_VACUOUS_PROPERTY_DESCRIPTION
+            = StgVerificationGoals.MUTEX_PROTOCOL.getTitle() + StgVerificationGoals.MUTEX_PROTOCOL.getVacuitySuffix();
 
     private boolean vacuousMutexProtocol = false;
 
