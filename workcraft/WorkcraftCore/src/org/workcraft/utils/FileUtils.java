@@ -342,24 +342,6 @@ public class FileUtils {
         }
     }
 
-    /**
-     * @deprecated directories of createTempDirectory are deleted with all their content on exit anyway; a file of
-     * createTempFile is registered for deletion on exit already.
-     */
-    @Deprecated
-    public static void deleteOnExitRecursively(File file) {
-        if (file != null) {
-            // Note that deleteOnExit() for a directory needs to be called BEFORE the deletion of its content.
-            file.deleteOnExit();
-            File[] files = file.listFiles();
-            if (files != null) {
-                for (File f : files) {
-                    deleteOnExitRecursively(f);
-                }
-            }
-        }
-    }
-
     public static boolean isReadableDirectory(File file) {
         return (file != null) && file.exists() && file.isDirectory() && file.canRead();
     }
