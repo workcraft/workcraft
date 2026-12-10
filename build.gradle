@@ -21,8 +21,6 @@ def configureCpdCheck = {
     exclude gradle.javaccExclude
 }
 
-import org.gradle.plugins.ide.eclipse.model.SourceFolder
-
 subprojects {
     repositories {
         mavenCentral()
@@ -86,55 +84,10 @@ subprojects {
         }
     }
 
-    apply from: "${rootDir}/gradle/test-temp-dir.gradle"
+    apply from: "${rootDir}/gradle/subproject-test-temp-dir.gradle"
 
 
-    apply plugin: 'checkstyle'
-
-    checkstyle {
-        toolVersion = gradle.checkstyleVersion
-        configFile = file("${project.rootDir}/config/checkstyle/checkstyle.xml")
-    }
-
-    tasks.withType(Checkstyle).configureEach {
-        group = 'Verification'
-    }
-
-    tasks.named('checkstyleMain') {
-        exclude gradle.javaccExclude
-    }
-
-    tasks.register('checkstyle') {
-        group = 'Verification'
-        description = 'Run Checkstyle analysis for all sources'
-        dependsOn tasks.withType(Checkstyle)
-    }
-
-
-    apply plugin: 'pmd'
-
-    pmd {
-        toolVersion = gradle.pmdVersion
-        consoleOutput = true
-        incrementalAnalysis = true
-        ruleSetFiles = files("${project.rootDir}/config/pmd/rules.xml")
-        ruleSets = []
-    }
-
-    tasks.named('pmdMain') {
-        exclude gradle.javaccExclude
-    }
-
-    tasks.withType(Pmd).configureEach {
-        group = 'Verification'
-        classpath += files("${System.getProperty('java.home')}/lib/jrt-fs.jar")
-    }
-
-    tasks.register('pmd') {
-        group = 'Verification'
-        description = 'Run PMD analysis for all sources'
-        dependsOn tasks.withType(Pmd)
-    }
+    apply from: "${rootDir}/gradle/subproject-code-quality.gradle"
 
 
     apply plugin: 'org.danilopianini.cpd'
@@ -147,18 +100,8 @@ subprojects {
     tasks.named('cpdCheck', configureCpdCheck)
 
 
-    apply plugin: 'jacoco'
+    apply from: "${rootDir}/gradle/subproject-coverage.gradle"
 
-    jacoco {
-        toolVersion = gradle.jacocoVersion
-    }
-
-    tasks.named('jacocoTestReport') {
-        reports {
-            xml.required = true    /* XML report for coveralls */
-            html.required = false  /* skip human readable report */
-        }
-    }
 
     afterEvaluate {
         tasks.register('copyLibs', Copy) {
@@ -179,42 +122,8 @@ subprojects {
     }
 
 
-    apply plugin: 'eclipse'
+    apply from: "${rootDir}/gradle/subproject-ide.gradle"
 
-    eclipse {
-        classpath {
-            defaultOutputDir = file('build/eclipse/bin/')
-            file.whenMerged {
-                entries.each {
-                    if (it instanceof SourceFolder && it.output.startsWith('bin/')) {
-                        it.output = 'build/eclipse/' + it.output.substring('bin/'.length())
-                    }
-                }
-            }
-        }
-    }
-
-    tasks.named('eclipseClasspath') {
-        dependsOn 'compileJavacc'
-    }
-
-
-    apply plugin: 'idea'
-
-    idea.module {
-        sourceDirs = [file('src'), file('javacc'), file('src-gen')]
-        generatedSourceDirs = [file('src-gen')]
-        resourceDirs = [file('res'), file('models')]
-        excludeDirs = [file('.gradle'), file('.settings'), file('bin'), file('build'), file('gradle')]
-        inheritOutputDirs = false
-        outputDir = file('build/idea/')
-        testSources.setFrom(file('test-src'))
-        testResources.setFrom(file('test-res'))
-    }
-
-    tasks.named('ideaModule') {
-        dependsOn 'compileJavacc'
-    }
 
     tasks.register('cleanAll') {
         group = 'Build'
@@ -226,90 +135,11 @@ subprojects {
 cpdCheck configureCpdCheck
 
 
-apply plugin: 'jacoco'
-
-jacoco {
-    toolVersion = gradle.jacocoVersion
-}
-
-def coverageProjects = subprojects.findAll {
-    it.name ==~ ~(gradle.coverageProjects.join('|'))
-}
-
-evaluationDependsOnChildren()
-
-tasks.register('jacocoRootReport', JacocoReport) {
-    dependsOn(coverageProjects*.test)
-
-    sourceDirectories.from = coverageProjects.sourceSets.main.allSource.srcDirs
-    additionalSourceDirs.from = coverageProjects.sourceSets.main.allSource.srcDirs
-    classDirectories.from = coverageProjects.sourceSets.main.output
-    executionData.from = coverageProjects.jacocoTestReport.executionData
-
-    reports {
-        xml.required = true   // XML report for coveralls
-        html.required = true  // human readable report
-    }
-}
-
-afterEvaluate {
-    List<String> jacocoExclude = [gradle.javaccExclude as String]
-    subprojects {
-        if (it.hasProperty('excludeFromCoverage')) {
-            jacocoExclude += it.excludeFromCoverage as List<String>
-        }
-    }
-    tasks.named('jacocoRootReport').configure {
-        classDirectories.from = classDirectories.files.collect {
-            fileTree(dir: it, exclude: jacocoExclude)
-        }
-        doLast {
-            println 'Excluding from coverage:'
-            jacocoExclude.each { println "  - " + it }
-        }
-    }
-}
-
-coveralls {
-    sourceDirs = coverageProjects.sourceSets.main.allSource.srcDirs.flatten()
-    jacocoReportPath = layout.buildDirectory.file('reports/jacoco/jacocoRootReport/jacocoRootReport.xml').get().asFile.path
-}
-
-tasks.named('coveralls') {
-    group = 'Verification'
-    description = 'Generate coverage report for all subprojects with tests.'
-    dependsOn jacocoRootReport
-}
+apply from: "${rootDir}/gradle/root-coverage.gradle"
 
 
-apply plugin: 'idea'
+apply from: "${rootDir}/gradle/root-ide.gradle"
 
-idea.module {
-    excludeDirs = [file('.gradle'), file('config'), file('dist-template'), file('doc'), file('gradle')]
-    inheritOutputDirs = false
-    outputDir = file('build/idea/')
-}
-
-def workcraftRunConfigurationFile = file('.idea/runConfigurations/Workcraft.xml')
-
-def workcraftRunConfiguration = '''<component name="ProjectRunConfigurationManager">
-    <configuration default="false" name="Workcraft" type="Application" factoryName="Application" singleton="true">
-        <option name="MAIN_CLASS_NAME" value="org.workcraft.Console" />
-        <option name="WORKING_DIRECTORY" value="file://$PROJECT_DIR$" />
-        <module name="workcraft.WorkcraftRunner.main" />
-        <method v="2" />
-    </configuration>
-</component>
-'''
-
-tasks.register('ideaRunConfiguration') {
-    group = 'Build Setup'
-    description = 'Generate IntelliJ run configuration for Workcraft.'
-    doLast {
-        workcraftRunConfigurationFile.parentFile.mkdirs()
-        workcraftRunConfigurationFile.text = workcraftRunConfiguration
-    }
-}
 
 tasks.register('cleanAll') {
     group = 'Build'

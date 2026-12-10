@@ -1,0 +1,57 @@
+// Coverage report of the subprojects listed in gradle.coverageProjects, merged by jacocoRootReport and sent to
+// Coveralls. Applied to the root project from build.gradle.
+
+apply plugin: 'jacoco'
+
+jacoco {
+    toolVersion = gradle.jacocoVersion
+}
+
+def coverageProjects = subprojects.findAll {
+    it.name ==~ ~(gradle.coverageProjects.join('|'))
+}
+
+evaluationDependsOnChildren()
+
+tasks.register('jacocoRootReport', JacocoReport) {
+    dependsOn(coverageProjects*.test)
+
+    sourceDirectories.from = coverageProjects.sourceSets.main.allSource.srcDirs
+    additionalSourceDirs.from = coverageProjects.sourceSets.main.allSource.srcDirs
+    classDirectories.from = coverageProjects.sourceSets.main.output
+    executionData.from = coverageProjects.jacocoTestReport.executionData
+
+    reports {
+        xml.required = true   // XML report for coveralls
+        html.required = true  // human readable report
+    }
+}
+
+afterEvaluate {
+    List<String> jacocoExclude = [gradle.javaccExclude as String]
+    subprojects {
+        if (it.hasProperty('excludeFromCoverage')) {
+            jacocoExclude += it.excludeFromCoverage as List<String>
+        }
+    }
+    tasks.named('jacocoRootReport').configure {
+        classDirectories.from = classDirectories.files.collect {
+            fileTree(dir: it, exclude: jacocoExclude)
+        }
+        doLast {
+            println 'Excluding from coverage:'
+            jacocoExclude.each { println "  - " + it }
+        }
+    }
+}
+
+coveralls {
+    sourceDirs = coverageProjects.sourceSets.main.allSource.srcDirs.flatten()
+    jacocoReportPath = layout.buildDirectory.file('reports/jacoco/jacocoRootReport/jacocoRootReport.xml').get().asFile.path
+}
+
+tasks.named('coveralls') {
+    group = 'Verification'
+    description = 'Generate coverage report for all subprojects with tests.'
+    dependsOn jacocoRootReport
+}

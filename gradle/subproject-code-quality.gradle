@@ -1,0 +1,48 @@
+// Code quality checks of each subproject: Checkstyle and PMD. Applied to every subproject from the root build.gradle.
+
+apply plugin: 'checkstyle'
+
+checkstyle {
+    toolVersion = gradle.checkstyleVersion
+    configFile = file("${project.rootDir}/config/checkstyle/checkstyle.xml")
+}
+
+tasks.withType(Checkstyle).configureEach {
+    group = 'Verification'
+}
+
+tasks.named('checkstyleMain') {
+    exclude gradle.javaccExclude
+}
+
+tasks.register('checkstyle') {
+    group = 'Verification'
+    description = 'Run Checkstyle analysis for all sources'
+    dependsOn tasks.withType(Checkstyle)
+}
+
+
+apply plugin: 'pmd'
+
+pmd {
+    toolVersion = gradle.pmdVersion
+    consoleOutput = true
+    incrementalAnalysis = true
+    ruleSetFiles = files("${project.rootDir}/config/pmd/rules.xml")
+    ruleSets = []
+}
+
+tasks.named('pmdMain') {
+    exclude gradle.javaccExclude
+}
+
+tasks.withType(Pmd).configureEach {
+    group = 'Verification'
+    classpath += files("${System.getProperty('java.home')}/lib/jrt-fs.jar")
+}
+
+tasks.register('pmd') {
+    group = 'Verification'
+    description = 'Run PMD analysis for all sources'
+    dependsOn tasks.withType(Pmd)
+}
