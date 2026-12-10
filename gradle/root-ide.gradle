@@ -1,0 +1,31 @@
+// IDE files of the root project: IntelliJ module settings and the Workcraft run configuration (deleted by
+// cleanAll in build.gradle). Applied to the root project from build.gradle.
+
+apply plugin: 'idea'
+
+idea.module {
+    excludeDirs = [file('.gradle'), file('config'), file('dist-template'), file('doc'), file('gradle')]
+    inheritOutputDirs = false
+    outputDir = file('build/idea/')
+}
+
+ext.workcraftRunConfigurationFile = file('.idea/runConfigurations/Workcraft.xml')
+
+def workcraftRunConfiguration = '''<component name="ProjectRunConfigurationManager">
+    <configuration default="false" name="Workcraft" type="Application" factoryName="Application" singleton="true">
+        <option name="MAIN_CLASS_NAME" value="org.workcraft.Console" />
+        <option name="WORKING_DIRECTORY" value="file://$PROJECT_DIR$" />
+        <module name="workcraft.WorkcraftRunner.main" />
+        <method v="2" />
+    </configuration>
+</component>
+'''
+
+tasks.register('ideaRunConfiguration') {
+    group = 'Build Setup'
+    description = 'Generate IntelliJ run configuration for Workcraft.'
+    doLast {
+        workcraftRunConfigurationFile.parentFile.mkdirs()
+        workcraftRunConfigurationFile.text = workcraftRunConfiguration
+    }
+}

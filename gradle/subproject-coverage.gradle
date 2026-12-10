@@ -1,0 +1,15 @@
+// Coverage of each subproject: JaCoCo and its XML report for Coveralls. Applied to every subproject from the root
+// build.gradle; the merged report is in root-coverage.gradle.
+
+apply plugin: 'jacoco'
+
+jacoco {
+    toolVersion = gradle.jacocoVersion
+}
+
+tasks.named('jacocoTestReport') {
+    reports {
+        xml.required = true    /* XML report for coveralls */
+        html.required = false  /* skip human readable report */
+    }
+}

@@ -118,6 +118,9 @@ jobs:
       - name: Run PMD checks
         run: ./gradlew pmd
 
+      - name: Run CPD checks
+        run: ./gradlew cpdCheck
+
       - name: Install clasp
         run: sudo apt-get update && sudo apt-get install -y clasp
 

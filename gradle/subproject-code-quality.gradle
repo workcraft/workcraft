@@ -1,0 +1,65 @@
+// Code quality checks of each subproject: Checkstyle, PMD and CPD. Applied to every subproject from the root
+// build.gradle.
+
+apply plugin: 'checkstyle'
+
+checkstyle {
+    toolVersion = gradle.checkstyleVersion
+    configFile = file("${project.rootDir}/config/checkstyle/checkstyle.xml")
+}
+
+tasks.withType(Checkstyle).configureEach {
+    group = 'Verification'
+}
+
+tasks.named('checkstyleMain') {
+    exclude gradle.javaccExclude
+}
+
+tasks.register('checkstyle') {
+    group = 'Verification'
+    description = 'Run Checkstyle analysis for all sources'
+    dependsOn tasks.withType(Checkstyle)
+}
+
+
+apply plugin: 'pmd'
+
+pmd {
+    toolVersion = gradle.pmdVersion
+    consoleOutput = true
+    incrementalAnalysis = true
+    ruleSetFiles = files("${project.rootDir}/config/pmd/rules.xml")
+    ruleSets = []
+}
+
+tasks.named('pmdMain') {
+    exclude gradle.javaccExclude
+}
+
+tasks.withType(Pmd).configureEach {
+    group = 'Verification'
+    classpath += files("${System.getProperty('java.home')}/lib/jrt-fs.jar")
+}
+
+tasks.register('pmd') {
+    group = 'Verification'
+    description = 'Run PMD analysis for all sources'
+    dependsOn tasks.withType(Pmd)
+}
+
+
+apply plugin: 'org.danilopianini.cpd'
+
+cpd {
+    toolVersion = gradle.pmdVersion
+    minimumTokenCount = 250
+}
+
+tasks.named('cpdCheck') {
+    group = 'Verification'
+    // The sources of this project, named explicitly as the task itself has no source sets
+    dependsOn project.tasks.named('compileJavacc')
+    source = project.sourceSets.main.allJava
+    exclude gradle.javaccExclude
+}
