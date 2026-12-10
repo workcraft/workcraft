@@ -2,7 +2,7 @@ plugins {
     id 'java'
     id 'org.javacc.javacc'
     id 'com.github.kt3k.coveralls'
-    id 'org.danilopianini.cpd'
+    id 'org.danilopianini.cpd' apply false  // Applied to subprojects only, as the root has no sources
 }
 
 repositories {
@@ -12,13 +12,6 @@ repositories {
 java {
     sourceCompatibility = gradle.javaSourceVersion
     targetCompatibility = gradle.javaTargetVersion
-}
-
-def configureCpdCheck = {
-    group = 'Verification'
-    dependsOn compileJavacc
-    source = sourceSets.main.allJava
-    exclude gradle.javaccExclude
 }
 
 subprojects {
@@ -90,16 +83,6 @@ subprojects {
     apply from: "${rootDir}/gradle/subproject-code-quality.gradle"
 
 
-    apply plugin: 'org.danilopianini.cpd'
-
-    cpd {
-        toolVersion = gradle.pmdVersion
-        minimumTokenCount = 250
-    }
-
-    tasks.named('cpdCheck', configureCpdCheck)
-
-
     apply from: "${rootDir}/gradle/subproject-coverage.gradle"
 
 
@@ -131,9 +114,6 @@ subprojects {
         dependsOn 'clean', 'cleanEclipse', 'cleanIdea', 'cleanJavacc'
     }
 }
-
-cpdCheck configureCpdCheck
-
 
 apply from: "${rootDir}/gradle/root-coverage.gradle"
 

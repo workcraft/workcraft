@@ -1,4 +1,5 @@
-// Code quality checks of each subproject: Checkstyle and PMD. Applied to every subproject from the root build.gradle.
+// Code quality checks of each subproject: Checkstyle, PMD and CPD. Applied to every subproject from the root
+// build.gradle.
 
 apply plugin: 'checkstyle'
 
@@ -45,4 +46,20 @@ tasks.register('pmd') {
     group = 'Verification'
     description = 'Run PMD analysis for all sources'
     dependsOn tasks.withType(Pmd)
+}
+
+
+apply plugin: 'org.danilopianini.cpd'
+
+cpd {
+    toolVersion = gradle.pmdVersion
+    minimumTokenCount = 250
+}
+
+tasks.named('cpdCheck') {
+    group = 'Verification'
+    // The sources of this project, named explicitly as the task itself has no source sets
+    dependsOn project.tasks.named('compileJavacc')
+    source = project.sourceSets.main.allJava
+    exclude gradle.javaccExclude
 }
