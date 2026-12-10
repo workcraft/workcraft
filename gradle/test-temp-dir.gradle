@@ -1,0 +1,64 @@
+// Tests of each project use the temporary directory of their test task in the build directory, cleared before each
+// run, so files that cannot be deleted on exit (e.g. a loaded native library) or that a killed run leaves do not pile
+// up in the system temporary directory. Applied to every subproject from the root build.gradle.
+
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
+
+// Deletes the content of the directory, skipping what cannot be deleted (e.g. a file still in use). The walk enters a
+// Windows junction (reported as other, not as a link), so a junction is removed without visiting its target.
+def deleteDirectoryContent = { File dir ->
+    Path root = dir.toPath()
+    if (!Files.isDirectory(root)) {
+        return
+    }
+    Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
+        @Override
+        FileVisitResult preVisitDirectory(Path path, BasicFileAttributes attrs) {
+            if ((path != root) && (attrs.isOther() || attrs.isSymbolicLink())) {
+                try {
+                    Files.deleteIfExists(path)
+                } catch (IOException ignored) {
+                }
+                return FileVisitResult.SKIP_SUBTREE
+            }
+            return FileVisitResult.CONTINUE
+        }
+
+        @Override
+        FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
+            try {
+                Files.deleteIfExists(path)
+            } catch (IOException ignored) {
+            }
+            return FileVisitResult.CONTINUE
+        }
+
+        @Override
+        FileVisitResult visitFileFailed(Path path, IOException e) {
+            return FileVisitResult.CONTINUE
+        }
+
+        @Override
+        FileVisitResult postVisitDirectory(Path path, IOException e) {
+            if (path != root) {
+                try {
+                    Files.deleteIfExists(path)
+                } catch (IOException ignored) {
+                }
+            }
+            return FileVisitResult.CONTINUE
+        }
+    })
+}
+
+test {
+    systemProperty 'java.io.tmpdir', temporaryDir.absolutePath
+    def testTemporaryDir = temporaryDir
+    doFirst {
+        deleteDirectoryContent(testTemporaryDir)
+    }
+}

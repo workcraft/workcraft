@@ -86,6 +86,8 @@ subprojects {
         }
     }
 
+    apply from: "${rootDir}/gradle/test-temp-dir.gradle"
+
 
     apply plugin: 'checkstyle'
 
