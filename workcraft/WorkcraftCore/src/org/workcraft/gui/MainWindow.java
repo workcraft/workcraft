@@ -1334,9 +1334,12 @@ public class MainWindow extends JFrame {
             EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
             if ((editorPanelDockable != null) && !editorPanelDockable.isClosed()) {
                 String title = we.getHtmlDetailedTitle(qualifiers.get(we));
-                // Only a changed title is updated, as updating the header of every tab is costly with many tabs
-                if (!title.equals(editorPanelDockable.getTitle())) {
+                // The file may change without the title, e.g. Save As of an unchanged work to a file of the same name
+                String toolTip = WorkspaceUtils.getFileHint(we);
+                // Only a changed title or tooltip is updated, as updating every tab header is costly with many tabs
+                if (!title.equals(editorPanelDockable.getTitle()) || !toolTip.equals(editorPanelDockable.getToolTip())) {
                     editorPanelDockable.setTitle(title);
+                    editorPanelDockable.setToolTip(toolTip);
                     DockingUtils.updateHeader(editorPanelDockable);
                 }
             }

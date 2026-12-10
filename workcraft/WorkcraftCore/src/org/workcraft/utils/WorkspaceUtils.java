@@ -21,6 +21,8 @@ import java.util.function.Function;
 
 public class WorkspaceUtils {
 
+    private static final String NO_FILE_HINT = "<no file>";
+
     public static boolean isApplicable(WorkspaceEntry we, Class<? extends Model<?, ?>> cls) {
         if (we != null) {
             return isApplicable(we.getModelEntry(), cls);
@@ -72,6 +74,14 @@ public class WorkspaceUtils {
     public static String getLabelName(WorkspaceEntry we) {
         File file = getSavedFile(Framework.getInstance().getWorkspace(), we);
         return (file == null) ? we.getTitle() : getLabelName(file);
+    }
+
+    /**
+     * Plain text for tooltips of the work: the absolute path of its file, or a hint that it has no file.
+     */
+    public static String getFileHint(WorkspaceEntry we) {
+        File file = Framework.getInstance().getWorkspace().getFile(we);
+        return ((file != null) && file.isFile()) ? file.getAbsolutePath() : NO_FILE_HINT;
     }
 
     /**
