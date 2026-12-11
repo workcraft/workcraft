@@ -18,9 +18,7 @@ import java.net.URL;
  */
 class ModelHashTests {
 
-    // The hash depends on the platform line separator
-    private static final String CRLF_HASH = "836c7c9f08e96ab7178f19ed4298738cf702f437cb74d6ddd31fa8db95ddc825";
-    private static final String LF_HASH = "d3dabea3b66385d2e24c3fe6c21bb7ba30bf2d3af6d48f4140a5d3e0ced847ae";
+    private static final String HASH = "b5403d5e460abbe991fc8988c4b002d7deced198d55f3a32bc5635d6c6e55925";
 
     @BeforeAll
     static void init() {
@@ -34,8 +32,7 @@ class ModelHashTests {
 
     @Test
     void testModelHash() throws URISyntaxException {
-        String expected = "\n".equals(System.lineSeparator()) ? LF_HASH : CRLF_HASH;
-        Assertions.assertEquals(expected, ModelHasher.getFileHash(getResourceFile("model_hash.circuit.work")));
+        Assertions.assertEquals(HASH, ModelHasher.getFileHash(getResourceFile("model_hash.circuit.work")));
     }
 
 }
