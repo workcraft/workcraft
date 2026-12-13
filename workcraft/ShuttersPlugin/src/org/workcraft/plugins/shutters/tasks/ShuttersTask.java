@@ -82,6 +82,8 @@ public class ShuttersTask implements Task<ShuttersOutput>, ExternalProcessListen
         // Espresso related arguments
         f = new File(ExecutableUtils.getAbsoluteCommandPath(ShuttersSettings.getEspressoCommand()));
         if (!f.exists() || f.isDirectory()) {
+            // The error is recognised by the first argument, so it replaces the tool and markings file
+            args.clear();
             args.add("ERROR");
             args.add(MSG_ESPRESSO_NOT_PRESENT);
             args.add(ACCESS_SHUTTERS_ERROR);
