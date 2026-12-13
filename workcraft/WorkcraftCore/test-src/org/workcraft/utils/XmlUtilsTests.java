@@ -161,6 +161,21 @@ class XmlUtilsTests {
     }
 
     @Test
+    void testRemoveInvalidCharactersFromDocument() {
+        Document doc = createDocument("root");
+        Element root = doc.getDocumentElement();
+        root.setTextContent("a" + BELL + "b");
+        Element child = XmlUtils.createChildElement("child", root);
+        child.setAttribute("x", BELL + "y" + GRINNING_FACE);
+        child.appendChild(doc.createComment("c" + BELL));
+        Assertions.assertTrue(XmlUtils.removeInvalidCharactersInTree(doc));
+        Assertions.assertEquals("y" + GRINNING_FACE, child.getAttribute("x"));
+        Assertions.assertEquals("c", child.getFirstChild().getNodeValue());
+        Assertions.assertEquals("ab", root.getFirstChild().getNodeValue());
+        Assertions.assertFalse(XmlUtils.removeInvalidCharactersInTree(doc));
+    }
+
+    @Test
     void testSaveDocument(@TempDir Path dir) throws IOException {
         File file = dir.resolve("sub").resolve("data.xml").toFile();
         XmlUtils.saveDocument(createDocument("old"), file);
