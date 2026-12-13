@@ -14,6 +14,7 @@ import java.util.List;
 class PresetManagerTests {
 
     private static final String KEY = "presets";
+    private static final String BELL = Character.toString(0x0007);
 
     private static PresetManager<String> createManager(WorkspaceEntry we) {
         PresetManager<String> manager = new PresetManager<>(we, KEY, new TextDataSerialiser(), null);
@@ -47,6 +48,19 @@ class PresetManagerTests {
         manager.deletePreset(linkedPreset);
         Assertions.assertNull(we.getResource(KEY));
         Assertions.assertEquals(1, createManager(we).getPresets().size());
+    }
+
+    @Test
+    void testSavePresetsInvalidCharacter() {
+        WorkspaceEntry we = new WorkspaceEntry();
+        PresetManager<String> manager = createManager(we);
+        manager.duplicatePreset(new Preset<>("plain", "P"));
+        we.setChanged(false);
+        manager.duplicatePreset(new Preset<>("invalid", BELL));
+        Assertions.assertFalse(we.isChanged());
+        List<Preset<String>> presets = createManager(we).getPresets();
+        Assertions.assertEquals(2, presets.size());
+        Assertions.assertEquals("plain", presets.get(0).getDescription());
     }
 
 }

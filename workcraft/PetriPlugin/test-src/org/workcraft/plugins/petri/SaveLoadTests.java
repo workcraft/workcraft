@@ -3,6 +3,7 @@ package org.workcraft.plugins.petri;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.workcraft.Framework;
 import org.workcraft.dom.Model;
 import org.workcraft.dom.Node;
@@ -10,6 +11,7 @@ import org.workcraft.dom.math.MathConnection;
 import org.workcraft.dom.math.MathNode;
 import org.workcraft.dom.visual.Movable;
 import org.workcraft.dom.visual.MovableHelper;
+import org.workcraft.dom.visual.VisualComponent;
 import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.exceptions.InvalidConnectionException;
 import org.workcraft.exceptions.SerialisationException;
@@ -19,6 +21,8 @@ import org.workcraft.utils.WorkUtils;
 import org.workcraft.workspace.ModelEntry;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Random;
@@ -71,6 +75,24 @@ class SaveLoadTests {
         System.out.println("If the serialisation format has changed, you can use these new serialisation samples:");
         ensureSampleUpToDate("testDataMathModel", buildSamplePetri(), testDataMathModel);
         ensureSampleUpToDate("testDataVisualModel", buildSampleVisualPetri(), testDataVisualModel);
+    }
+
+    @Test
+    void testSaveInvalidCharacterKeepsFile(@TempDir Path dir)
+            throws IOException, InvalidConnectionException, SerialisationException {
+
+        VisualPetri visualPetri = buildSampleVisualPetri();
+        ModelEntry me = new ModelEntry(new PetriDescriptor(), visualPetri);
+        File file = dir.resolve("model.work").toFile();
+        WorkUtils.saveModel(me, null, file);
+        byte[] bytes = Files.readAllBytes(file.toPath());
+
+        VisualComponent component = Hierarchy.getDescendantsOfType(visualPetri.getRoot(), VisualComponent.class)
+                .iterator().next();
+
+        component.setLabel(Character.toString(0x0007));
+        Assertions.assertThrows(SerialisationException.class, () -> WorkUtils.saveModel(me, null, file));
+        Assertions.assertArrayEquals(bytes, Files.readAllBytes(file.toPath()));
     }
 
     private void ensureSampleUpToDate(String sampleVarName, Model<?, ?> model, String currentValue)

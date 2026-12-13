@@ -18,7 +18,6 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collection;
 import java.util.LinkedList;
@@ -124,11 +123,15 @@ public class XmlUtils {
     }
 
     // The stream is not closed here as it may be shared (e.g. a zip entry), the caller is responsible for that.
-    public static void writeDocument(Document doc, OutputStream os) {
+    public static void writeDocument(Document doc, OutputStream os) throws IOException {
         try {
-            transformDocument(doc, new OutputStreamWriter(os, StandardCharsets.UTF_8));
-        } catch (TransformerException | IOException e) {
-            System.err.println(e.getMessage());
+            TransformerFactory tFactory = TransformerFactory.newInstance();
+            Transformer transformer = tFactory.newTransformer();
+            transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+            transformer.setOutputProperty("{http://xml.apache.org/xalan}indent-amount", "2");
+            transformer.transform(new DOMSource(doc), new StreamResult(os));
+        } catch (TransformerException e) {
+            throw new IOException(e.getMessage(), e);
         }
     }
 
@@ -140,22 +143,8 @@ public class XmlUtils {
         // Serialise to memory first, to keep the existing file intact on failure, then write it in place
         // to keep its permissions and links
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        try {
-            transformDocument(doc, new OutputStreamWriter(buffer, StandardCharsets.UTF_8));
-        } catch (TransformerException e) {
-            throw new IOException(e.getMessage(), e);
-        }
+        writeDocument(doc, buffer);
         Files.write(file.toPath(), buffer.toByteArray());
-    }
-
-    private static void transformDocument(Document doc, Writer writer) throws TransformerException, IOException {
-        TransformerFactory tFactory = TransformerFactory.newInstance();
-        Transformer transformer = tFactory.newTransformer();
-        transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-        transformer.setOutputProperty("{http://xml.apache.org/xalan}indent-amount", "2");
-
-        transformer.transform(new DOMSource(doc), new StreamResult(writer));
-        writer.flush();
     }
 
     public static List<String> readItems(Element parent) {

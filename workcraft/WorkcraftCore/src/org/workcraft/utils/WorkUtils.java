@@ -404,7 +404,9 @@ public final class WorkUtils {
         }
     }
 
-    private static void saveSelectionState(VisualModel visualModel, OutputStream os, ReferenceProducer visualRefs) {
+    private static void saveSelectionState(VisualModel visualModel, OutputStream os, ReferenceProducer visualRefs)
+            throws IOException {
+
         Document stateDocument = XmlUtils.createDocument();
         Element stateRoot = stateDocument.createElement(STATE_WORK_ELEMENT);
         stateDocument.appendChild(stateRoot);
@@ -425,7 +427,7 @@ public final class WorkUtils {
         XmlUtils.writeDocument(stateDocument, os);
     }
 
-    private static void saveMeta(ModelEntry modelEntry, OutputStream os, String uuid) {
+    private static void saveMeta(ModelEntry modelEntry, OutputStream os, String uuid) throws IOException {
         Document metaDocument = XmlUtils.createDocument();
         Element metaRoot = metaDocument.createElement(META_WORK_ELEMENT);
         metaDocument.appendChild(metaRoot);

@@ -197,7 +197,12 @@ public class PresetManager<T> {
             we.removeResource(key);
         } else {
             ByteArrayOutputStream os = new ByteArrayOutputStream();
-            XmlUtils.writeDocument(doc, os);
+            try {
+                XmlUtils.writeDocument(doc, os);
+            } catch (IOException e) {
+                LogUtils.logError("Failed saving presets to resource '" + key + "': " + e.getMessage());
+                return;
+            }
             we.addResource(new Resource(key, os));
         }
         we.setChanged(true);

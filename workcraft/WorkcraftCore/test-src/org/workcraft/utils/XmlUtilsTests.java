@@ -37,7 +37,7 @@ class XmlUtilsTests {
 
     // The exact output, so that a change of the written format is deliberate
     @Test
-    void testWriteDocument() {
+    void testWriteDocument() throws IOException {
         ByteArrayOutputStream os = new ByteArrayOutputStream();
         XmlUtils.writeDocument(createRichDocument(), os);
         String nl = System.lineSeparator();
@@ -48,6 +48,13 @@ class XmlUtilsTests {
                 + "</root>" + nl;
 
         Assertions.assertArrayEquals(expected.getBytes(StandardCharsets.UTF_8), os.toByteArray());
+    }
+
+    @Test
+    void testWriteDocumentInvalidCharacter() {
+        Document doc = createDocument("root");
+        doc.getDocumentElement().setTextContent(BELL);
+        Assertions.assertThrows(IOException.class, () -> XmlUtils.writeDocument(doc, new ByteArrayOutputStream()));
     }
 
     @Test
