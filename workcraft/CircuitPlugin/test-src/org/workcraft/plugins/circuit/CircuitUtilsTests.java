@@ -68,6 +68,17 @@ class CircuitUtilsTests {
     }
 
     @Test
+    void testFindSignalKeepsOutputPortInitialState() throws InvalidConnectionException {
+        Fixture fixture = new Fixture(true);
+        fixture.driver.setInitToOne(true);
+        Assertions.assertFalse(fixture.output.getInitToOne());
+
+        CircuitUtils.findSignal(fixture.getCircuit(), fixture.driver, false);
+
+        Assertions.assertFalse(fixture.output.getInitToOne());
+    }
+
+    @Test
     void testFindInitToOneFromDriver() throws InvalidConnectionException {
         Fixture fixture = new Fixture(true);
         fixture.driver.setInitToOne(true);
@@ -88,8 +99,8 @@ class CircuitUtilsTests {
         fixture.visualCircuit.remove(fixture.visualCircuit.getConnections(
                 fixture.visualCircuit.getVisualComponent(fixture.output, VisualContact.class)).iterator().next());
 
-        // The stored state is used when nothing drives the port
-        Assertions.assertTrue(CircuitUtils.findInitToOneFromDriver(fixture.getCircuit(), fixture.output));
+        // Nothing drives the port, so the stored state is ignored
+        Assertions.assertFalse(CircuitUtils.findInitToOneFromDriver(fixture.getCircuit(), fixture.output));
     }
 
 }
