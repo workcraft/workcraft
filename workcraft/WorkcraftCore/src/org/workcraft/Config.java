@@ -4,6 +4,7 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 import org.workcraft.utils.ColorUtils;
+import org.workcraft.utils.LogUtils;
 import org.workcraft.utils.ParseUtils;
 import org.workcraft.utils.SortUtils;
 import org.workcraft.utils.XmlUtils;
@@ -241,7 +242,13 @@ public class Config {
         if ((name != null) && (value != null)) {
             Element element = doc.createElement(VAR_ELEMENT_NAME);
             element.setAttribute(NAME_ATTRIBUTE_NAME, name);
-            element.setAttribute(VALUE_ATTRIBUTE_NAME, value);
+            String validValue = value;
+            // One such value (e.g. a recent file path on Linux) would otherwise prevent saving the whole config
+            if (XmlUtils.getTextError(value) != null) {
+                validValue = XmlUtils.removeInvalidCharacters(value);
+                LogUtils.logWarning("Characters not allowed in XML are removed from config variable '" + name + "'");
+            }
+            element.setAttribute(VALUE_ATTRIBUTE_NAME, validValue);
             parent.appendChild(element);
         }
     }

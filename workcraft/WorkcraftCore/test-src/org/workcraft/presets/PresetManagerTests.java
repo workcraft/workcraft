@@ -56,11 +56,27 @@ class PresetManagerTests {
         PresetManager<String> manager = createManager(we);
         manager.duplicatePreset(new Preset<>("plain", "P"));
         we.setChanged(false);
-        manager.duplicatePreset(new Preset<>("invalid", BELL));
-        Assertions.assertFalse(we.isChanged());
+        manager.duplicatePreset(new Preset<>("invalid", "x" + BELL + "y"));
+        Assertions.assertTrue(we.isChanged());
         List<Preset<String>> presets = createManager(we).getPresets();
-        Assertions.assertEquals(2, presets.size());
-        Assertions.assertEquals("plain", presets.get(0).getDescription());
+        Assertions.assertEquals(3, presets.size());
+        Assertions.assertEquals("invalid", presets.get(0).getDescription());
+        Assertions.assertEquals("xy", presets.get(0).getData());
+        Assertions.assertEquals("plain", presets.get(1).getDescription());
+    }
+
+    @Test
+    void testSavePresetsInvalidCharacterInDescription() {
+        WorkspaceEntry we = new WorkspaceEntry();
+        PresetManager<String> manager = createManager(we);
+        manager.duplicatePreset(new Preset<>("plain", "P"));
+        we.setChanged(false);
+        manager.duplicatePreset(new Preset<>("a" + BELL + "b", "D"));
+        Assertions.assertTrue(we.isChanged());
+        List<Preset<String>> presets = createManager(we).getPresets();
+        Assertions.assertEquals(3, presets.size());
+        Assertions.assertEquals("ab", presets.get(0).getDescription());
+        Assertions.assertEquals("D", presets.get(0).getData());
     }
 
 }

@@ -196,6 +196,10 @@ public class PresetManager<T> {
         if (isEmpty) {
             we.removeResource(key);
         } else {
+            // Text typed in the preset dialogs is not checked, and would otherwise prevent storing all presets
+            if (XmlUtils.removeInvalidCharactersInTree(doc)) {
+                LogUtils.logWarning("Characters not allowed in XML are removed from the saved presets");
+            }
             ByteArrayOutputStream os = new ByteArrayOutputStream();
             try {
                 XmlUtils.writeDocument(doc, os);

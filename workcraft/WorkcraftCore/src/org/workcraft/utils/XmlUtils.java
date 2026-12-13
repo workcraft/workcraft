@@ -161,6 +161,37 @@ public class XmlUtils {
                 .toString();
     }
 
+    /**
+     * Remove the characters not allowed in XML from all texts and attributes under the node.
+     *
+     * @return true if anything was removed
+     */
+    public static boolean removeInvalidCharactersInTree(Node node) {
+        boolean result = false;
+        if (node instanceof CharacterData data) {
+            String text = data.getData();
+            if (getTextError(text) != null) {
+                data.setData(removeInvalidCharacters(text));
+                result = true;
+            }
+        }
+        NamedNodeMap attributes = node.getAttributes();
+        if (attributes != null) {
+            for (int i = 0; i < attributes.getLength(); i++) {
+                Node attribute = attributes.item(i);
+                String value = attribute.getNodeValue();
+                if (getTextError(value) != null) {
+                    attribute.setNodeValue(removeInvalidCharacters(value));
+                    result = true;
+                }
+            }
+        }
+        for (Node child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
+            result |= removeInvalidCharactersInTree(child);
+        }
+        return result;
+    }
+
     // The JDK transformer rejects only some of the characters not allowed in XML and writes the others as is,
     // giving a file that cannot be loaded
     private static void checkCharacters(Node node) throws IOException {
