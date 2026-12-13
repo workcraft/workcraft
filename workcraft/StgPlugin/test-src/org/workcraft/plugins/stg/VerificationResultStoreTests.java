@@ -215,6 +215,30 @@ class VerificationResultStoreTests {
     }
 
     @Test
+    void testDependencyReasons() throws DeserialisationException {
+        WorkspaceEntry we = loadVmeWork();
+        VerificationResultStore store = new VerificationResultStore(we);
+        store.put(plainGoal, VerificationRecord.Outcome.PASS, "Test command", "Passed",
+                Map.of("", new VerificationRecord.Dependency("env.stg.work", "h1")));
+
+        Assertions.assertTrue(store.lookup(plainGoal, path -> "h2").getReason()
+                .startsWith("Environment file env.stg.work was changed"));
+
+        Assertions.assertTrue(store.lookup(plainGoal, path -> null).getReason()
+                .startsWith("Environment file env.stg.work is not available"));
+
+        Assertions.assertTrue(store.lookup(plainGoal, path -> ModelHasher.NO_FILE_HASH).getReason()
+                .startsWith("Environment file env.stg.work was changed"));
+
+        store.put(plainGoal, VerificationRecord.Outcome.PASS, "Test command", "Passed",
+                Map.of("", new VerificationRecord.Dependency("env.stg.work", ModelHasher.NO_FILE_HASH)));
+
+        Assertions.assertTrue(store.lookup(plainGoal, path -> ModelHasher.NO_FILE_HASH).isValid());
+
+        Framework.getInstance().closeWork(we);
+    }
+
+    @Test
     void testRecordsSurviveSaveAndLoad() throws DeserialisationException, SerialisationException {
         Framework framework = Framework.getInstance();
         File directory = FileUtils.createTempDirectory("verification-cache-test-");
