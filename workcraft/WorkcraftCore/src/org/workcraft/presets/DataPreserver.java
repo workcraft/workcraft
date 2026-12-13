@@ -51,9 +51,13 @@ public class DataPreserver<T> {
                 Element root = XmlUtils.createChildElement("root", doc);
                 serialiser.toXML(data, root);
                 ByteArrayOutputStream os = new ByteArrayOutputStream();
-                XmlUtils.writeDocument(doc, os);
-                we.addResource(new Resource(key, os));
-                we.setChanged(true);
+                try {
+                    XmlUtils.writeDocument(doc, os);
+                    we.addResource(new Resource(key, os));
+                    we.setChanged(true);
+                } catch (IOException e) {
+                    LogUtils.logError("Failed saving data to resource '" + key + "': " + e.getMessage());
+                }
             }
         }
     }

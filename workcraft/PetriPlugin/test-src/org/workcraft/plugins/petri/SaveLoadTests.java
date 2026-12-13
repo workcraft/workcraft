@@ -3,6 +3,7 @@ package org.workcraft.plugins.petri;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.workcraft.Framework;
 import org.workcraft.dom.Model;
 import org.workcraft.dom.Node;
@@ -10,6 +11,7 @@ import org.workcraft.dom.math.MathConnection;
 import org.workcraft.dom.math.MathNode;
 import org.workcraft.dom.visual.Movable;
 import org.workcraft.dom.visual.MovableHelper;
+import org.workcraft.dom.visual.VisualComponent;
 import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.exceptions.InvalidConnectionException;
 import org.workcraft.exceptions.SerialisationException;
@@ -19,8 +21,10 @@ import org.workcraft.utils.WorkUtils;
 import org.workcraft.workspace.ModelEntry;
 
 import java.io.*;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Random;
 
 class SaveLoadTests {
@@ -71,6 +75,30 @@ class SaveLoadTests {
         System.out.println("If the serialisation format has changed, you can use these new serialisation samples:");
         ensureSampleUpToDate("testDataMathModel", buildSamplePetri(), testDataMathModel);
         ensureSampleUpToDate("testDataVisualModel", buildSampleVisualPetri(), testDataVisualModel);
+    }
+
+    @Test
+    void testSaveInvalidCharacterRemoved(@TempDir Path dir)
+            throws InvalidConnectionException, SerialisationException, DeserialisationException {
+
+        VisualPetri visualPetri = buildSampleVisualPetri();
+        ModelEntry me = new ModelEntry(new PetriDescriptor(), visualPetri);
+        // As set by a script, which bypasses the checks of the editor
+        getFirstComponent(visualPetri).setLabel("a" + Character.toString(0x0007) + "b");
+        File file = dir.resolve("model.work").toFile();
+        WorkUtils.saveModel(me, null, file);
+        VisualPetri loadedPetri = (VisualPetri) WorkUtils.loadModel(file).getVisualModel();
+        Assertions.assertEquals("ab", getFirstComponent(loadedPetri).getLabel());
+
+        // Undo snapshots are saved the same way
+        VisualPetri mementoPetri = (VisualPetri) WorkUtils.loadModel(WorkUtils.mementoModel(me)).getVisualModel();
+        Assertions.assertEquals("ab", getFirstComponent(mementoPetri).getLabel());
+    }
+
+    private static VisualComponent getFirstComponent(VisualPetri visualPetri) {
+        return Hierarchy.getDescendantsOfType(visualPetri.getRoot(), VisualComponent.class).stream()
+                .min(Comparator.comparing(visualPetri::getMathReference))
+                .orElseThrow();
     }
 
     private void ensureSampleUpToDate(String sampleVarName, Model<?, ?> model, String currentValue)

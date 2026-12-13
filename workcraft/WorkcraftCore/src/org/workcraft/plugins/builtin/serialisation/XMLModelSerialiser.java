@@ -12,6 +12,7 @@ import org.workcraft.serialisation.ReferenceProducer;
 import org.workcraft.serialisation.XMLSerialisationManager;
 import org.workcraft.utils.XmlUtils;
 
+import java.io.IOException;
 import java.io.OutputStream;
 import java.util.UUID;
 
@@ -57,7 +58,11 @@ public class XMLModelSerialiser implements ModelSerialiser<ReferenceProducer, Re
 
         doc.appendChild(modelElement);
         modelElement.appendChild(rootElement);
-        XmlUtils.writeDocument(doc, out);
+        try {
+            XmlUtils.writeDocument(doc, out);
+        } catch (IOException e) {
+            throw new SerialisationException(e);
+        }
 
         return internalRefs;
     }

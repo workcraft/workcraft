@@ -151,4 +151,12 @@ class BasicTypesSerialisationTests {
         }
     }
 
+    @Test
+    void stringInvalidCharacterTest() throws SerialisationException {
+        Document doc = XmlUtils.createDocument();
+        Element e = doc.createElement("property");
+        new StringSerialiser().serialise(e, "a" + Character.toString(0x0007) + "b");
+        Assertions.assertEquals("ab", new StringDeserialiser().deserialise(e));
+    }
+
 }

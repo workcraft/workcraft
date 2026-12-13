@@ -1,7 +1,9 @@
 package org.workcraft.utils;
 
+import org.w3c.dom.CharacterData;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.workcraft.types.Pair;
@@ -18,7 +20,6 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collection;
 import java.util.LinkedList;
@@ -123,12 +124,78 @@ public class XmlUtils {
         return createDocumentBuilder().parse(is);
     }
 
+    /**
+     * Check whether a code point is allowed in an XML 1.0 document (the Char production of the specification).
+     * A lone surrogate is not allowed, while a surrogate pair is a single code point above 0xFFFF.
+     */
+    public static boolean isValidCodePoint(int codePoint) {
+        return (codePoint == 0x9) || (codePoint == 0xA) || (codePoint == 0xD)
+                || ((codePoint >= 0x20) && (codePoint <= 0xD7FF))
+                || ((codePoint >= 0xE000) && (codePoint <= 0xFFFD))
+                || ((codePoint >= 0x10000) && (codePoint <= 0x10FFFF));
+    }
+
+    /**
+     * Describe the first character of the text that is not allowed in XML, or return null if all are allowed.
+     */
+    public static String getTextError(String text) {
+        // A loop rather than a stream, as this is called for every text and attribute of a written document
+        int index = 0;
+        int length = (text == null) ? 0 : text.length();
+        while (index < length) {
+            int codePoint = text.codePointAt(index);
+            if (!isValidCodePoint(codePoint)) {
+                return String.format("Character U+%04X is not allowed in text", codePoint);
+            }
+            index += Character.charCount(codePoint);
+        }
+        return null;
+    }
+
+    public static String removeInvalidCharacters(String text) {
+        if (getTextError(text) == null) {
+            return text;
+        }
+        return text.codePoints().filter(XmlUtils::isValidCodePoint)
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                .toString();
+    }
+
+    // The JDK transformer rejects only some of the characters not allowed in XML and writes the others as is,
+    // giving a file that cannot be loaded
+    private static void checkCharacters(Node node) throws IOException {
+        if (node instanceof CharacterData data) {
+            checkText(data.getData());
+        }
+        NamedNodeMap attributes = node.getAttributes();
+        if (attributes != null) {
+            for (int i = 0; i < attributes.getLength(); i++) {
+                checkText(attributes.item(i).getNodeValue());
+            }
+        }
+        for (Node child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
+            checkCharacters(child);
+        }
+    }
+
+    private static void checkText(String text) throws IOException {
+        String error = getTextError(text);
+        if (error != null) {
+            throw new IOException(error);
+        }
+    }
+
     // The stream is not closed here as it may be shared (e.g. a zip entry), the caller is responsible for that.
-    public static void writeDocument(Document doc, OutputStream os) {
+    public static void writeDocument(Document doc, OutputStream os) throws IOException {
+        checkCharacters(doc);
         try {
-            transformDocument(doc, new OutputStreamWriter(os, StandardCharsets.UTF_8));
-        } catch (TransformerException | IOException e) {
-            System.err.println(e.getMessage());
+            TransformerFactory tFactory = TransformerFactory.newInstance();
+            Transformer transformer = tFactory.newTransformer();
+            transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+            transformer.setOutputProperty("{http://xml.apache.org/xalan}indent-amount", "2");
+            transformer.transform(new DOMSource(doc), new StreamResult(os));
+        } catch (TransformerException e) {
+            throw new IOException(e.getMessage(), e);
         }
     }
 
@@ -140,22 +207,8 @@ public class XmlUtils {
         // Serialise to memory first, to keep the existing file intact on failure, then write it in place
         // to keep its permissions and links
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        try {
-            transformDocument(doc, new OutputStreamWriter(buffer, StandardCharsets.UTF_8));
-        } catch (TransformerException e) {
-            throw new IOException(e.getMessage(), e);
-        }
+        writeDocument(doc, buffer);
         Files.write(file.toPath(), buffer.toByteArray());
-    }
-
-    private static void transformDocument(Document doc, Writer writer) throws TransformerException, IOException {
-        TransformerFactory tFactory = TransformerFactory.newInstance();
-        Transformer transformer = tFactory.newTransformer();
-        transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-        transformer.setOutputProperty("{http://xml.apache.org/xalan}indent-amount", "2");
-
-        transformer.transform(new DOMSource(doc), new StreamResult(writer));
-        writer.flush();
     }
 
     public static List<String> readItems(Element parent) {
