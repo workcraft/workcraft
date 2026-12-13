@@ -63,4 +63,15 @@ class PresetManagerTests {
         Assertions.assertEquals("plain", presets.get(0).getDescription());
     }
 
+    @Test
+    void testSavePresetsInvalidCharacterInDescription() {
+        WorkspaceEntry we = new WorkspaceEntry();
+        PresetManager<String> manager = createManager(we);
+        manager.duplicatePreset(new Preset<>("plain", "P"));
+        we.setChanged(false);
+        manager.duplicatePreset(new Preset<>("a" + BELL + "b", "D"));
+        Assertions.assertFalse(we.isChanged());
+        Assertions.assertEquals(2, createManager(we).getPresets().size());
+    }
+
 }
