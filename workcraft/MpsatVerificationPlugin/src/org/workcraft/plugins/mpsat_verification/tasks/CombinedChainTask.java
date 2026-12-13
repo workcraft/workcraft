@@ -119,6 +119,11 @@ public class CombinedChainTask implements Task<CombinedChainOutput> {
                     extraTask, MpsatUtils.getToolchainDescription(we.getTitle()), new SubtaskMonitor<>(monitor));
 
             VerificationChainOutput extraPayload = taskResult.getPayload();
+            // A cancelled or failed task has no payload, so only its outcome is reported
+            if (extraPayload == null) {
+                return new Result<>(taskResult.getOutcome(), payload);
+            }
+
             payload.getMpsatResultList().add(extraPayload.getMpsatResult());
             payload.getVerificationParametersList().add(extraPayload.getVerificationParameters());
             return new Result<>(taskResult.getOutcome(), payload
