@@ -228,7 +228,7 @@ class VerificationResultStoreTests {
                 .startsWith("Environment file env.stg.work is not available"));
 
         Assertions.assertTrue(store.lookup(plainGoal, path -> ModelHasher.NO_FILE_HASH).getReason()
-                .startsWith("Environment file env.stg.work was changed"));
+                .startsWith("Environment file env.stg.work is not available"));
 
         store.put(plainGoal, VerificationRecord.Outcome.PASS, "Test command", "Passed",
                 Map.of("", new VerificationRecord.Dependency("env.stg.work", ModelHasher.NO_FILE_HASH)));

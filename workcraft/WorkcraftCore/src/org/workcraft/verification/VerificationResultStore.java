@@ -244,7 +244,11 @@ public class VerificationResultStore extends DataPreserver<Map<String, Verificat
         for (Map.Entry<String, VerificationRecord.Dependency> dependency : record.dependencies().entrySet()) {
             String currentHash = (dependencyHasher == null) ? null : dependencyHasher.apply(dependency.getKey());
             String description = getDependencyDescription(dependency.getKey(), dependency.getValue());
-            if (currentHash == null) {
+            // A file that was there when the result was obtained and is missing now is not available
+            boolean isMissing = ModelHasher.NO_FILE_HASH.equals(currentHash)
+                    && !ModelHasher.NO_FILE_HASH.equals(dependency.getValue().hash());
+
+            if ((currentHash == null) || isMissing) {
                 return stale(record, description + " is not available for the previous " + record.outcome()
                         + " result");
             }
