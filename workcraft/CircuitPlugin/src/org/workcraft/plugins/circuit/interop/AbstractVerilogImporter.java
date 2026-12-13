@@ -161,8 +161,8 @@ public abstract class AbstractVerilogImporter implements Importer {
             LogUtils.logWarning(message.toString());
 
             String question = existingSaveFileCount == 1
-                    ? "\n\nOverwrite these files and proceed with import?"
-                    : "\n\nOverwrite this file and proceed with import?";
+                    ? "\n\nOverwrite this file and proceed with import?"
+                    : "\n\nOverwrite these files and proceed with import?";
 
             String shortMessage = TextUtils.getHeadAndTail(message.toString(), 10, 0);
             if (!DialogUtils.showConfirm(shortMessage, question, TITLE,

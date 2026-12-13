@@ -108,7 +108,7 @@ public class SynthesisChainResultHandlingMonitor extends AbstractResultHandlingM
 
         // Report inserted CSC signals and unmapped signals AFTER importing the Verilog, so the circuit is visible.
         checkCscSignals(mpsatOutput);
-        if (technologyMapping) {
+        if (technologyMapping && (result != null)) {
             CircuitUtils.checkUnmappedSignals(result);
         }
 

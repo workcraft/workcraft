@@ -4,6 +4,7 @@ import org.workcraft.plugins.mpsat_temporal.MpsatTemporalSettings;
 import org.workcraft.tasks.*;
 import org.workcraft.traces.Solution;
 import org.workcraft.traces.Trace;
+import org.workcraft.utils.DialogUtils;
 import org.workcraft.utils.ExecutableUtils;
 import org.workcraft.utils.TextUtils;
 import org.workcraft.utils.TraceUtils;
@@ -57,7 +58,15 @@ public class MpsatLtlxTask implements Task<MpsatOutput> {
         }
 
         // Extra arguments (should go before the file parameters)
-        command.addAll(TextUtils.splitWords(MpsatTemporalSettings.getArgs()));
+        String extraArgs = MpsatTemporalSettings.getArgs();
+        if (MpsatTemporalSettings.getAdvancedMode()) {
+            String tmp = DialogUtils.showInput("Additional parameters for MPSat:", extraArgs);
+            if (tmp == null) {
+                return Result.cancel();
+            }
+            extraArgs = tmp;
+        }
+        command.addAll(TextUtils.splitWords(extraArgs));
 
         // STG file
         command.add(netFile.getAbsolutePath());
