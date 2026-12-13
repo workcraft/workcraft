@@ -37,7 +37,6 @@ public class SONMainTask implements Task<VerificationResult> {
 
     @Override
     public Result<? extends VerificationResult> run(ProgressMonitor<? super VerificationResult> monitor) {
-        clearConsole();
         //all tasks
         SON net = WorkspaceUtils.getAs(we, SON.class);
         VisualSON visualNet = WorkspaceUtils.getAs(we, VisualSON.class);
@@ -159,13 +158,6 @@ public class SONMainTask implements Task<VerificationResult> {
         logger.info("\n\nVerification-Result : " + err + " Error(s), " + warning + " Warning(s).");
 
         return Result.success();
-    }
-
-    private static void clearConsole() {
-        try {
-            Runtime.getRuntime().exec(new String[]{"cls"});
-        } catch (Exception ignored) {
-        }
     }
 
     private void outputBefore(SON net) {
