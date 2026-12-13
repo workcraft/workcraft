@@ -1,15 +1,20 @@
 package org.workcraft.plugins.circuit.observers;
 
+import org.workcraft.dom.Node;
+import org.workcraft.dom.math.MathConnection;
+import org.workcraft.dom.math.MathNode;
 import org.workcraft.exceptions.ArgumentException;
-import org.workcraft.observation.PropertyChangedEvent;
-import org.workcraft.observation.StateEvent;
-import org.workcraft.observation.StateSupervisor;
+import org.workcraft.observation.*;
 import org.workcraft.plugins.circuit.Circuit;
 import org.workcraft.plugins.circuit.Contact;
 import org.workcraft.plugins.circuit.FunctionComponent;
+import org.workcraft.plugins.circuit.FunctionContact;
 import org.workcraft.plugins.circuit.utils.CircuitUtils;
+import org.workcraft.plugins.circuit.utils.GateUtils;
 import org.workcraft.plugins.circuit.utils.StructureUtils;
 import org.workcraft.plugins.circuit.utils.ZeroDelayUtils;
+
+import java.util.Collections;
 
 public class ZeroDelayConsistencySupervisor extends StateSupervisor {
 
@@ -33,6 +38,16 @@ public class ZeroDelayConsistencySupervisor extends StateSupervisor {
                     && propertyName.equals(FunctionComponent.PROPERTY_AVOID_INIT)) {
 
                 handleAvoidInitChange((FunctionComponent) sender);
+            }
+            if ((sender instanceof Contact contact)
+                    && propertyName.equals(Contact.PROPERTY_INIT_TO_ONE)) {
+
+                handleInitToOneChange(contact);
+            }
+            if ((sender instanceof FunctionContact contact)
+                    && propertyName.equals(FunctionContact.PROPERTY_FUNCTION)) {
+
+                handleFunctionChange(contact);
             }
         }
     }
@@ -70,6 +85,7 @@ public class ZeroDelayConsistencySupervisor extends StateSupervisor {
                 contact.setForcedInit(false);
                 contact.setPathBreaker(false);
             }
+            updateInitialState(component);
         }
     }
 
@@ -78,6 +94,60 @@ public class ZeroDelayConsistencySupervisor extends StateSupervisor {
             for (Contact contact : component.getOutputs()) {
                 contact.setForcedInit(false);
             }
+        }
+    }
+
+    // The model's connection tracker may get this event after this supervisor, so the changed connection
+    // is taken from the event rather than looked up in the model
+    @Override
+    public void handleHierarchyEvent(HierarchyEvent e) {
+        for (Node node : e.getAffectedNodes()) {
+            if (node instanceof MathConnection connection) {
+                if (e instanceof NodesAddedEvent) {
+                    Contact driver = CircuitUtils.findDriver(circuit, connection.getFirst(), false);
+                    if (driver != null) {
+                        updateZeroDelayInputState(connection.getSecond(), driver.getInitToOne());
+                    }
+                } else if (e instanceof NodesDeletedEvent) {
+                    updateZeroDelayInputState(connection.getSecond(), null);
+                }
+            }
+        }
+    }
+
+    // A null state means the input is now undriven and keeps its own stored state
+    private void updateZeroDelayInputState(MathNode node, Boolean state) {
+        for (Contact driven : CircuitUtils.findDriven(circuit, node, false)) {
+            if ((driven.getParent() instanceof FunctionComponent component) && component.getIsZeroDelay()
+                    && (component.getGateOutput() != null)) {
+
+                boolean inputState = (state == null) ? driven.getInitToOne() : state;
+                component.getGateOutput().setInitToOne(component.isInverter() != inputState);
+            }
+        }
+    }
+
+    private void handleFunctionChange(FunctionContact contact) {
+        if ((contact.getParent() instanceof FunctionComponent component) && component.getIsZeroDelay()) {
+            updateInitialState(component);
+        }
+    }
+
+    private void handleInitToOneChange(Contact contact) {
+        if (contact.isDriver()) {
+            for (Contact driven : CircuitUtils.findDriven(circuit, contact, false)) {
+                if ((driven.getParent() instanceof FunctionComponent component) && component.getIsZeroDelay()) {
+                    updateInitialState(component);
+                }
+            }
+        }
+    }
+
+    // The output of a zero delay component follows its driver, so keep its stored state in sync
+    private void updateInitialState(FunctionComponent component) {
+        FunctionContact output = component.getGateOutput();
+        if (output != null) {
+            GateUtils.propagateInitialState(circuit, component, Collections.singleton(output));
         }
     }
 
