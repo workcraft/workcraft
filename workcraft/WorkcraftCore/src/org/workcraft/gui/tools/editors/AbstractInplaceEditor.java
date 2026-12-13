@@ -5,8 +5,10 @@ import org.workcraft.dom.visual.*;
 import org.workcraft.gui.editor.GraphEditorPanel;
 import org.workcraft.gui.editor.Viewport;
 import org.workcraft.gui.tools.GraphEditor;
+import org.workcraft.utils.DialogUtils;
 import org.workcraft.utils.GuiUtils;
 import org.workcraft.utils.TextUtils;
+import org.workcraft.utils.XmlUtils;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -67,7 +69,14 @@ public abstract class AbstractInplaceEditor {
         @Override
         public void focusLost(FocusEvent arg0) {
             if (!cancelChanges) {
-                processResult(textPane.getText().replaceAll("\r", "").replace("\n", NEWLINE_SEPARATOR));
+                String text = textPane.getText().replaceAll("\r", "").replace("\n", NEWLINE_SEPARATOR);
+                // Such text could not be saved
+                String error = XmlUtils.getTextError(text);
+                if (error == null) {
+                    processResult(text);
+                } else {
+                    DialogUtils.showError(error);
+                }
             }
             dialog.dispose();
             afterEdit();

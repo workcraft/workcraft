@@ -21,10 +21,10 @@ import org.workcraft.utils.WorkUtils;
 import org.workcraft.workspace.ModelEntry;
 
 import java.io.*;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Random;
 
 class SaveLoadTests {
@@ -78,21 +78,27 @@ class SaveLoadTests {
     }
 
     @Test
-    void testSaveInvalidCharacterKeepsFile(@TempDir Path dir)
-            throws IOException, InvalidConnectionException, SerialisationException {
+    void testSaveInvalidCharacterRemoved(@TempDir Path dir)
+            throws InvalidConnectionException, SerialisationException, DeserialisationException {
 
         VisualPetri visualPetri = buildSampleVisualPetri();
         ModelEntry me = new ModelEntry(new PetriDescriptor(), visualPetri);
+        // As set by a script, which bypasses the checks of the editor
+        getFirstComponent(visualPetri).setLabel("a" + Character.toString(0x0007) + "b");
         File file = dir.resolve("model.work").toFile();
         WorkUtils.saveModel(me, null, file);
-        byte[] bytes = Files.readAllBytes(file.toPath());
+        VisualPetri loadedPetri = (VisualPetri) WorkUtils.loadModel(file).getVisualModel();
+        Assertions.assertEquals("ab", getFirstComponent(loadedPetri).getLabel());
 
-        VisualComponent component = Hierarchy.getDescendantsOfType(visualPetri.getRoot(), VisualComponent.class)
-                .iterator().next();
+        // Undo snapshots are saved the same way
+        VisualPetri mementoPetri = (VisualPetri) WorkUtils.loadModel(WorkUtils.mementoModel(me)).getVisualModel();
+        Assertions.assertEquals("ab", getFirstComponent(mementoPetri).getLabel());
+    }
 
-        component.setLabel(Character.toString(0x0007));
-        Assertions.assertThrows(SerialisationException.class, () -> WorkUtils.saveModel(me, null, file));
-        Assertions.assertArrayEquals(bytes, Files.readAllBytes(file.toPath()));
+    private static VisualComponent getFirstComponent(VisualPetri visualPetri) {
+        return Hierarchy.getDescendantsOfType(visualPetri.getRoot(), VisualComponent.class).stream()
+                .min(Comparator.comparing(visualPetri::getMathReference))
+                .orElseThrow();
     }
 
     private void ensureSampleUpToDate(String sampleVarName, Model<?, ?> model, String currentValue)
