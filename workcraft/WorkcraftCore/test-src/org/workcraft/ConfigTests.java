@@ -39,8 +39,10 @@ class ConfigTests {
         File file = new File(dir, "config.xml");
         config.save(file);
 
-        // The whole config is not saved
-        Assertions.assertFalse(file.exists());
+        Config loaded = new Config();
+        loaded.load(file);
+        Assertions.assertEquals("r", loaded.get("root"));
+        Assertions.assertEquals("ab", loaded.get("group.bad"));
     }
 
 }
