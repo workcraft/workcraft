@@ -11,6 +11,7 @@ import org.workcraft.gui.controls.FlatHeaderRenderer;
 import org.workcraft.gui.events.GraphEditorMouseEvent;
 import org.workcraft.gui.layouts.WrapLayout;
 import org.workcraft.gui.tools.*;
+import org.workcraft.observation.StateObserver;
 import org.workcraft.plugins.builtin.settings.AnalysisDecorationSettings;
 import org.workcraft.plugins.builtin.settings.VisualCommonSettings;
 import org.workcraft.plugins.circuit.*;
@@ -42,6 +43,7 @@ public class InitialisationAnalyserTool extends AbstractGraphEditorTool {
     private static final String WARNING_PREFIX = WARNING_SYMBOL + ' ';
 
     private InitialisationState initState = null;
+    private StateObserver stateObserver = null;
     private final PortTable portTable = new PortTable();
     private final PinTable pinTable = new PinTable();
 
@@ -206,13 +208,16 @@ public class InitialisationAnalyserTool extends AbstractGraphEditorTool {
         Circuit circuit = (Circuit) editor.getModel().getMathModel();
         CircuitUtils.correctInitialState(circuit);
         updateState(editor);
-        editor.getWorkspaceEntry().addObserver(e -> updateState(editor));
+        stateObserver = e -> updateState(editor);
+        editor.getWorkspaceEntry().addObserver(stateObserver);
     }
 
     @Override
     public void deactivated(final GraphEditor editor) {
         super.deactivated(editor);
         initState = null;
+        editor.getWorkspaceEntry().removeObserver(stateObserver);
+        stateObserver = null;
     }
 
     @Override

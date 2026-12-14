@@ -15,6 +15,7 @@ import org.workcraft.gui.tools.ColorLegendTable;
 import org.workcraft.gui.tools.Decorator;
 import org.workcraft.gui.tools.GraphEditor;
 import org.workcraft.interop.Format;
+import org.workcraft.observation.StateObserver;
 import org.workcraft.plugins.builtin.settings.AnalysisDecorationSettings;
 import org.workcraft.plugins.circuit.*;
 import org.workcraft.plugins.circuit.interop.SdcFormat;
@@ -43,6 +44,7 @@ public class CycleAnalyserTool extends AbstractGraphEditorTool {
     private static final String WARNING_PREFIX = WARNING_SYMBOL + ' ';
 
     private CycleState cycleState = null;
+    private StateObserver stateObserver = null;
     private final DriverPinTable driverPinTable = new DriverPinTable();
     private final DrivenPinTable drivenPinTable = new DrivenPinTable();
 
@@ -222,13 +224,16 @@ public class CycleAnalyserTool extends AbstractGraphEditorTool {
         Circuit circuit = (Circuit) editor.getModel().getMathModel();
         CircuitUtils.correctInitialState(circuit);
         updateState(editor);
-        editor.getWorkspaceEntry().addObserver(e -> updateState(editor));
+        stateObserver = e -> updateState(editor);
+        editor.getWorkspaceEntry().addObserver(stateObserver);
     }
 
     @Override
     public void deactivated(final GraphEditor editor) {
         super.deactivated(editor);
         cycleState = null;
+        editor.getWorkspaceEntry().removeObserver(stateObserver);
+        stateObserver = null;
     }
 
     @Override
