@@ -304,7 +304,10 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
             timer = null;
         }
         editor.getWorkspaceEntry().cancelMemento();
-        applySavedState(editor);
+        // An unchanged state would only add an empty undo step and clear the redo history
+        if ((savedState != null) && !savedState.equals(initialState)) {
+            applySavedState(editor);
+        }
         savedState = null;
         underlyingModel = null;
     }
