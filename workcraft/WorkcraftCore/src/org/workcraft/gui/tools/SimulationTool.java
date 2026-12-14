@@ -476,15 +476,20 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
         }
     }
 
-    private void resetTraces(final GraphEditor editor) {
+    private void restoreInitialState() {
+        excitedContainers.clear();
         writeUnderlyingModelState(initialState);
+    }
+
+    private void resetTraces(final GraphEditor editor) {
+        restoreInitialState();
         mainTrace.setPosition(0);
         branchTrace.clear();
         updateState(editor);
     }
 
     private void clearTraces(final GraphEditor editor) {
-        writeUnderlyingModelState(initialState);
+        restoreInitialState();
         mainTrace.clear();
         branchTrace.clear();
         loopPosition = -1;
@@ -509,7 +514,7 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
 
     private void pasteState(final GraphEditor editor) {
         String str = getClipboardText();
-        writeUnderlyingModelState(initialState);
+        restoreInitialState();
         Solution solution = TraceUtils.deserialiseSolution(str);
         mainTrace.clear();
         if (solution.getMainTrace() != null) {
