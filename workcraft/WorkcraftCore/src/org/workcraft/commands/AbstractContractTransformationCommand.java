@@ -22,7 +22,7 @@ public abstract class AbstractContractTransformationCommand extends AbstractTran
                 }
             }
         }
-        model.deleteSelection();
+        model.remove(node);
     }
 
 }

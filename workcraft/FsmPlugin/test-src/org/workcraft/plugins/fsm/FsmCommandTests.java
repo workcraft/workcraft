@@ -162,10 +162,10 @@ class FsmCommandTests {
         command.execute(we);
 
         Fsm math = fsm.getMathModel();
-        // Known bug: the contracted state is not deleted, only a bypass event is added
-        Assertions.assertEquals(3, math.getStates().size());
-        Assertions.assertEquals(4, math.getEvents().size());
-        Assertions.assertNotNull(math.getNodeByReference("s1"));
+        // The contracted state and its events are replaced by a bypass event
+        Assertions.assertEquals(2, math.getStates().size());
+        Assertions.assertEquals(2, math.getEvents().size());
+        Assertions.assertNull(math.getNodeByReference("s1"));
 
         framework.closeWork(we);
     }
