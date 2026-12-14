@@ -223,9 +223,9 @@ class FsmCommandTests {
         WorkspaceEntry we = FsmTestUtils.createWork(fsm, "sink");
         Assertions.assertFalse(new DeadlockFreenessVerificationCommand().execute(we));
 
-        // Known bug: a final deadlock state is reported as a deadlock in the message but not in the result
+        // A deadlock in a final state is still a deadlock
         sink.getReferencedComponent().setFinal(true);
-        Assertions.assertTrue(new DeadlockFreenessVerificationCommand().execute(we));
+        Assertions.assertFalse(new DeadlockFreenessVerificationCommand().execute(we));
 
         // A deadlock in a state not reachable from the initial state is not reported
         VisualFsm unreachable = FsmTestUtils.createCycle();

@@ -12,7 +12,9 @@ import org.workcraft.plugins.fsm.Fsm;
 import org.workcraft.plugins.fsm.State;
 import org.workcraft.plugins.fsm.VisualFsm;
 import org.workcraft.plugins.fsm.utils.FsmUtils;
+import org.workcraft.types.Pair;
 import org.workcraft.utils.DialogUtils;
+import org.workcraft.utils.SetUtils;
 import org.workcraft.utils.WorkspaceUtils;
 import org.workcraft.workspace.WorkspaceEntry;
 
@@ -43,39 +45,34 @@ public class DeadlockFreenessVerificationCommand
         if (!isApplicableTo(we)) {
             return null;
         }
-        Framework framework = Framework.getInstance();
         Fsm fsm = WorkspaceUtils.getAs(we, Fsm.class);
         Set<State> deadlockStates = calcDeadlockStates(fsm);
-        if (deadlockStates.isEmpty()) {
+        boolean result = deadlockStates.isEmpty();
+        if (result) {
             DialogUtils.showInfo("The model is deadlock-free.", TITLE);
-        } else {
-            HashSet<State> finalDeadlockStates = new HashSet<>();
-            for (State state: deadlockStates) {
-                if (state.isFinal()) {
-                    finalDeadlockStates.add(state);
-                }
-            }
-            deadlockStates.removeAll(finalDeadlockStates);
-            String message = "The model has a deadlock.";
-            if (!deadlockStates.isEmpty()) {
-                String stateStr = ReferenceHelper.getNodesAsWrapString(fsm, deadlockStates);
-                message += "\n\nNon-final deadlock states: \n" + stateStr;
-            }
-            if (!finalDeadlockStates.isEmpty()) {
-                String stateStr = ReferenceHelper.getNodesAsWrapString(fsm, finalDeadlockStates);
-                message += "\n\nFinal deadlock states: \n" + stateStr;
-            }
-            String question = "\n\nSelect deadlock states?\n";
-            if (framework.isInGuiMode()
-                    && DialogUtils.showConfirmWarning(message, question, TITLE, true)) {
-
-                MainWindow mainWindow = framework.getMainWindow();
-                VisualFsm visualFsm = WorkspaceUtils.getAs(we, VisualFsm.class);
-                mainWindow.getToolbox(we).selectToolInstance(SelectionTool.class);
-                SelectionHelper.selectByReferencedComponents(visualFsm, deadlockStates);
-            }
+            return true;
         }
-        return deadlockStates.isEmpty();
+        Pair<Set<State>, Set<State>> deadlockStatesPartition = SetUtils.partition(deadlockStates, State::isFinal);
+        Set<State> finalDeadlockStates = deadlockStatesPartition.getFirst();
+        Set<State> nonfinalDeadlockStates = deadlockStatesPartition.getSecond();
+        String message = "The model has a deadlock.";
+        if (!nonfinalDeadlockStates.isEmpty()) {
+            String stateStr = ReferenceHelper.getNodesAsWrapString(fsm, nonfinalDeadlockStates);
+            message += "\n\nNon-final deadlock states: \n" + stateStr;
+        }
+        if (!finalDeadlockStates.isEmpty()) {
+            String stateStr = ReferenceHelper.getNodesAsWrapString(fsm, finalDeadlockStates);
+            message += "\n\nFinal deadlock states: \n" + stateStr;
+        }
+        String question = "\n\nSelect deadlock states?\n";
+        Framework framework = Framework.getInstance();
+        if (framework.isInGuiMode() && DialogUtils.showConfirmWarning(message, question, TITLE, true)) {
+            MainWindow mainWindow = framework.getMainWindow();
+            VisualFsm visualFsm = WorkspaceUtils.getAs(we, VisualFsm.class);
+            mainWindow.getToolbox(we).selectToolInstance(SelectionTool.class);
+            SelectionHelper.selectByReferencedComponents(visualFsm, deadlockStates);
+        }
+        return false;
     }
 
     private Set<State> calcDeadlockStates(final Fsm fsm) {
