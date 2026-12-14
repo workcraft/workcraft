@@ -650,29 +650,6 @@ public final class CircuitUtils {
         }
     }
 
-    public static boolean correctInitialState(Circuit circuit) {
-        Collection<FunctionComponent> changedComponents = correctZeroDelayInitialState(circuit);
-        if (!changedComponents.isEmpty()) {
-            LogUtils.logInfo("Corrected initial state of " + changedComponents.size() + " zero delay component(s)");
-        }
-        return !changedComponents.isEmpty();
-    }
-
-    private static Collection<FunctionComponent> correctZeroDelayInitialState(Circuit circuit) {
-        Collection<FunctionComponent> result = new HashSet<>();
-        for (FunctionComponent component : circuit.getFunctionComponents()) {
-            if (component.getIsZeroDelay()) {
-                FunctionContact output = component.getGateOutput();
-                boolean initToOne = output.getInitToOne();
-                GateUtils.propagateInitialState(circuit, component, Collections.singleton(output));
-                if (initToOne != output.getInitToOne()) {
-                    result.add(component);
-                }
-            }
-        }
-        return result;
-    }
-
     public static Set<String> getInputPortNames(Circuit circuit) {
         Set<String> result = new HashSet<>();
         for (Contact port : circuit.getInputPorts()) {
