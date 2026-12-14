@@ -4,6 +4,8 @@ import org.workcraft.commands.AbstractSplitTransformationCommand;
 import org.workcraft.dom.visual.VisualComponent;
 import org.workcraft.dom.visual.VisualModel;
 import org.workcraft.dom.visual.VisualNode;
+import org.workcraft.dom.visual.connections.VisualConnection;
+import org.workcraft.plugins.fsm.VisualEvent;
 import org.workcraft.plugins.fsm.VisualFsm;
 import org.workcraft.plugins.fsm.VisualState;
 import org.workcraft.utils.WorkspaceUtils;
@@ -38,6 +40,14 @@ public final class SplitStateTransformationCommand extends AbstractSplitTransfor
             newState.getReferencedComponent().setInitial(state.getReferencedComponent().isInitial());
         }
         return result;
+    }
+
+    @Override
+    public void copyConnectionDetails(VisualModel model, VisualConnection connection, VisualConnection newConnection) {
+        super.copyConnectionDetails(model, connection, newConnection);
+        if ((connection instanceof VisualEvent event) && (newConnection instanceof VisualEvent newEvent)) {
+            newEvent.getReferencedConnection().setSymbol(event.getReferencedConnection().getSymbol());
+        }
     }
 
 }

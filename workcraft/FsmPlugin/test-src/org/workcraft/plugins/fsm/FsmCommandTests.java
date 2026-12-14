@@ -142,9 +142,9 @@ class FsmCommandTests {
         Assertions.assertEquals(4, math.getEvents().size());
         Assertions.assertEquals(1, math.getStates().stream().filter(State::isInitial).count());
 
-        // Known bug: events of the split state lose their symbols, only the untouched event keeps it
-        Assertions.assertEquals(1, math.getSymbols().size());
-        Assertions.assertEquals(1, math.getEvents().stream().filter(e -> e.getSymbol() != null).count());
+        // Events of the split state keep their symbols, the new event between the halves has none
+        Assertions.assertEquals(3, math.getSymbols().size());
+        Assertions.assertEquals(3, math.getEvents().stream().filter(e -> e.getSymbol() != null).count());
 
         framework.closeWork(we);
     }
