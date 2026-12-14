@@ -77,6 +77,9 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
     private JButton forwardButton;
     private JButton recordButton;
     private JButton ejectButton;
+    private JButton generateGraphButton;
+    private JButton copyStateButton;
+    private JButton mergeTraceButton;
     private JButton saveInitStateButton;
     private JPanel panel;
 
@@ -165,12 +168,12 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
             editor.requestFocus();
         });
 
-        JButton generateGraphButton = GuiUtils.createIconButton(TIMING_DIAGRAM_ICON, TIMING_DIAGRAM_HINT, event -> {
+        generateGraphButton = GuiUtils.createIconButton(TIMING_DIAGRAM_ICON, TIMING_DIAGRAM_HINT, event -> {
             generateTraceGraph(editor);
             editor.requestFocus();
         });
 
-        JButton copyStateButton = GuiUtils.createIconButton(COPY_STATE_ICON, COPY_STATE_HINT, event -> {
+        copyStateButton = GuiUtils.createIconButton(COPY_STATE_ICON, COPY_STATE_HINT, event -> {
             copyState(editor);
             editor.requestFocus();
         });
@@ -180,7 +183,7 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
             editor.requestFocus();
         });
 
-        JButton mergeTraceButton = GuiUtils.createIconButton(MERGE_TRACE_ICON, MERGE_TRACE_HINT, event -> {
+        mergeTraceButton = GuiUtils.createIconButton(MERGE_TRACE_ICON, MERGE_TRACE_HINT, event -> {
             mergeTrace(editor);
             editor.requestFocus();
         });
@@ -367,7 +370,11 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
             }
         }
         playButton.setEnabled(branchTrace.canProgress() || (branchTrace.isEmpty() && mainTrace.canProgress()));
-        ejectButton.setEnabled(!mainTrace.isEmpty() || !branchTrace.isEmpty());
+        boolean hasTrace = !mainTrace.isEmpty() || !branchTrace.isEmpty();
+        ejectButton.setEnabled(hasTrace);
+        generateGraphButton.setEnabled(hasTrace);
+        copyStateButton.setEnabled(hasTrace);
+        mergeTraceButton.setEnabled(!branchTrace.isEmpty());
         backwardButton.setEnabled((mainTrace.getPosition() > 0) || (branchTrace.getPosition() > 0));
         forwardButton.setEnabled(branchTrace.canProgress() || (branchTrace.isEmpty() && mainTrace.canProgress()));
         // Nothing to save if the current state is the one applied on leaving the tool
