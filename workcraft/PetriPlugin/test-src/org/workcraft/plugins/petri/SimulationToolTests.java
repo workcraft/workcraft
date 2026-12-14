@@ -76,8 +76,7 @@ class SimulationToolTests {
         PetriSimulationTool tool = createTool(petri);
 
         Assertions.assertTrue(tool.isContainerExcited(petri, innerPage));
-        // Current behaviour: a nested page is a component, so it is not searched
-        Assertions.assertFalse(tool.isContainerExcited(petri, outerPage));
+        Assertions.assertTrue(tool.isContainerExcited(petri, outerPage));
     }
 
     @Test
