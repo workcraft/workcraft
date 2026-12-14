@@ -158,8 +158,9 @@ class PolicyModelTests {
         // Connections inside the new locality are moved into it
         Assertions.assertEquals(2, policy.getConnections(t0).size());
         Assertions.assertTrue(locality.getChildren().size() >= 5);
-        // Bundle is split
+        // Bundle is split, and each part has a visual bundle
         Assertions.assertEquals(2, policy.getMathModel().getBundles().size());
+        Assertions.assertEquals(2, policy.getVisualBundles().size());
 
         policy.selectNone();
         policy.addToSelection(locality);

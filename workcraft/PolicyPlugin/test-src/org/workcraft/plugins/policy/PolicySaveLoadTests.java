@@ -60,8 +60,7 @@ class PolicySaveLoadTests {
 
         VisualPolicy dst = dstMe.getAs(VisualPolicy.class);
         Assertions.assertEquals(1, dst.getVisualLocalities().size());
-        // Known bug: the bundle split by the locality gets no visual bundle for its new part
-        Assertions.assertEquals(1, dst.getVisualBundles().size());
+        Assertions.assertEquals(2, dst.getVisualBundles().size());
         VisualLocality locality = dst.getVisualLocalities().iterator().next();
 
         // Reference of a node in a locality includes the locality name after load, but not before save

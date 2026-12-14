@@ -26,6 +26,7 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Set;
 
 @DisplayName ("Policy Net")
 @ShortName("policy")
@@ -79,6 +80,7 @@ public class VisualPolicy extends VisualPetri {
             VisualLocality curLocality = (VisualLocality) getCurrentLevel();
             newLocality = new VisualLocality(getMathModel().createLocality(refSelected, curLocality.getLocality()));
             curLocality.add(newLocality);
+            createMissingVisualBundles();
             curLocality.reparent(selected, newLocality);
 
             ArrayList<VisualNode> connectionsToLocality = new ArrayList<>();
@@ -134,11 +136,25 @@ public class VisualPolicy extends VisualPetri {
     }
 
     public VisualBundle createVisualBundle() {
-        Bundle bundle = getMathModel().createBundle();
+        return createVisualBundle(getMathModel().createBundle());
+    }
+
+    private VisualBundle createVisualBundle(Bundle bundle) {
         VisualBundle visualBundle = new VisualBundle(bundle);
         getRoot().add(visualBundle);
         visualBundle.setColor(bundleColorGenerator.updateColor());
         return visualBundle;
+    }
+
+    // Creating a locality splits bundles in the math model only
+    private void createMissingVisualBundles() {
+        Set<Bundle> bundles = new HashSet<>(getMathModel().getBundles());
+        for (VisualBundle visualBundle : getVisualBundles()) {
+            bundles.remove(visualBundle.getReferencedBundle());
+        }
+        for (Bundle bundle : bundles) {
+            createVisualBundle(bundle);
+        }
     }
 
     public VisualBundle createVisualBundle(String name) {
