@@ -176,8 +176,7 @@ class FsmModelTests {
 
         VisualEvent labelled = FsmTestUtils.connect(fsm, s1, s0, "a");
         Symbol a = labelled.getReferencedConnection().getSymbol();
-        // Known bug: NullPointerException on an event without symbol
-        Assertions.assertThrows(NullPointerException.class, () -> fsm.getVisualEvents(a));
+        Assertions.assertEquals(List.of(labelled), List.copyOf(fsm.getVisualEvents(a)));
 
         VisualFsm cycle = FsmTestUtils.createCycle();
         Symbol b = (Symbol) cycle.getMathModel().getNodeByReference("b");
