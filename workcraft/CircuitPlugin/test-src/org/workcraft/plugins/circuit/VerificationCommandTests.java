@@ -7,11 +7,13 @@ import org.junit.jupiter.api.Test;
 import org.workcraft.Framework;
 import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.plugins.circuit.commands.*;
+import org.workcraft.plugins.circuit.utils.CircuitUtils;
 import org.workcraft.plugins.mpsat_verification.MpsatVerificationSettings;
 import org.workcraft.plugins.pcomp.PcompSettings;
 import org.workcraft.utils.BackendUtils;
 import org.workcraft.utils.DesktopApi;
 import org.workcraft.utils.PackageUtils;
+import org.workcraft.utils.WorkspaceUtils;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.net.URL;
@@ -120,6 +122,28 @@ class VerificationCommandTests {
                 true,  // binate implementation
                 true   // refinement
         );
+    }
+
+    @Test
+    void shadowGateConformationVerification() throws DeserialisationException {
+        String workName = PackageUtils.getPackagePath(getClass(), "celement-decomposed-tm.circuit.work");
+        final Framework framework = Framework.getInstance();
+        final ClassLoader classLoader = ClassLoader.getSystemClassLoader();
+        URL url = classLoader.getResource(workName);
+        WorkspaceEntry we = framework.loadWork(url.getFile());
+
+        // Gate signal takes the gate name if its only output does not drive an output port
+        Circuit circuit = WorkspaceUtils.getAs(we, Circuit.class);
+        FunctionComponent gate = circuit.getFunctionComponents().stream()
+                .filter(component -> component.getOutputs().size() == 1)
+                .filter(component -> circuit.getComponentReference(component).equals(
+                        CircuitUtils.getSignalReference(circuit, component.getOutputs().iterator().next())))
+                .findFirst()
+                .orElseThrow();
+
+        circuit.setName(gate, "shadow");
+        Assertions.assertTrue(new ConformationVerificationCommand().execute(we));
+        framework.closeWork(we);
     }
 
     @Test

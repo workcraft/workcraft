@@ -9,6 +9,7 @@ import org.workcraft.plugins.stg.Stg;
 import org.workcraft.plugins.stg.StgPlace;
 import org.workcraft.types.Triple;
 import org.workcraft.utils.Hierarchy;
+import org.workcraft.utils.ModelUtils;
 
 import java.io.File;
 import java.util.*;
@@ -124,7 +125,9 @@ public class CompositionTransformer {
 
     public StgPlace insertShadowEnablerPlace(Collection<SignalTransition> shadowTransitions) {
         Container container = (shadowTransitions == null) ? null : Hierarchy.getNearestContainer(shadowTransitions);
-        StgPlace result = compositionStg.createPlace("shadow", container);
+        StgPlace result = compositionStg.createPlace(null, container);
+        // Derived name avoids clashes with user signals, dummies and places
+        compositionStg.setName(result, ModelUtils.getNextAvailableDerivedNameOrNull(compositionStg, result, "shadow"));
         result.setTokens(1);
         if (shadowTransitions != null) {
             for (SignalTransition shadowTransition : shadowTransitions) {
