@@ -77,6 +77,7 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
     private JButton forwardButton;
     private JButton recordButton;
     private JButton ejectButton;
+    private JButton saveInitStateButton;
     private JPanel panel;
 
     // cache of "excited" containers (the ones containing the excited simulation elements)
@@ -184,8 +185,9 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
             editor.requestFocus();
         });
 
-        JButton saveInitStateButton = GuiUtils.createIconButton(SAVE_INITIAL_STATE_ICON, SAVE_INITIAL_STATE_HINT, event -> {
+        saveInitStateButton = GuiUtils.createIconButton(SAVE_INITIAL_STATE_ICON, SAVE_INITIAL_STATE_HINT, event -> {
             savedState = readUnderlyingModelState();
+            updateState(editor);
             editor.requestFocus();
         });
 
@@ -368,6 +370,10 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
         ejectButton.setEnabled(!mainTrace.isEmpty() || !branchTrace.isEmpty());
         backwardButton.setEnabled((mainTrace.getPosition() > 0) || (branchTrace.getPosition() > 0));
         forwardButton.setEnabled(branchTrace.canProgress() || (branchTrace.isEmpty() && mainTrace.canProgress()));
+        // Nothing to save if the current state is the one applied on leaving the tool
+        saveInitStateButton.setEnabled(!readUnderlyingModelState().equals(
+                (savedState != null) ? savedState : initialState));
+
         traceTable.tableChanged(new TableModelEvent(traceTable.getModel()));
         editor.repaint();
     }
