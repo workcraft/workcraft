@@ -110,7 +110,7 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
 
         playButton = GuiUtils.createIconButton(PLAY_ICON, PLAY_HINT, event -> {
             if (timer == null) {
-                timer = new Timer(speedSlider.getDelay(), event1 -> stepForward(editor));
+                timer = new Timer(speedSlider.getDelay(), event1 -> stepTimer(editor));
                 timer.start();
                 random = false;
             } else if (!random) {
@@ -136,7 +136,7 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
 
         recordButton = GuiUtils.createIconButton(RECORD_ICON, RECORD_HINT, event -> {
             if (timer == null) {
-                timer = new Timer(speedSlider.getDelay(), event1 -> stepRandom(editor));
+                timer = new Timer(speedSlider.getDelay(), event1 -> stepTimer(editor));
                 timer.start();
                 random = true;
             } else if (random) {
@@ -467,15 +467,29 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
         }
     }
 
-    private void resetTraces(final GraphEditor editor) {
+    // Play and Record share one timer and switch between them by the random flag
+    private void stepTimer(final GraphEditor editor) {
+        if (random) {
+            stepRandom(editor);
+        } else {
+            stepForward(editor);
+        }
+    }
+
+    private void restoreInitialState() {
+        excitedContainers.clear();
         writeUnderlyingModelState(initialState);
+    }
+
+    private void resetTraces(final GraphEditor editor) {
+        restoreInitialState();
         mainTrace.setPosition(0);
         branchTrace.clear();
         updateState(editor);
     }
 
     private void clearTraces(final GraphEditor editor) {
-        writeUnderlyingModelState(initialState);
+        restoreInitialState();
         mainTrace.clear();
         branchTrace.clear();
         loopPosition = -1;
@@ -500,7 +514,7 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
 
     private void pasteState(final GraphEditor editor) {
         String str = getClipboardText();
-        writeUnderlyingModelState(initialState);
+        restoreInitialState();
         Solution solution = TraceUtils.deserialiseSolution(str);
         mainTrace.clear();
         if (solution.getMainTrace() != null) {

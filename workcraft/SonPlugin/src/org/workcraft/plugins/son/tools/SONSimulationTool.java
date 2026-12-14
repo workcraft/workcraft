@@ -533,6 +533,7 @@ public class SONSimulationTool extends AbstractGraphEditorTool implements Clipbo
     }
 
     private void reset(final GraphEditor editor) {
+        excitedContainers.clear();
         writeModelState(initialMarking);
         isRev = false;
         mainTrace.clear();
@@ -565,6 +566,7 @@ public class SONSimulationTool extends AbstractGraphEditorTool implements Clipbo
             }
         }
 
+        excitedContainers.clear();
         writeModelState(initialMarking);
         mainTrace.clear();
         branchTrace.clear();
