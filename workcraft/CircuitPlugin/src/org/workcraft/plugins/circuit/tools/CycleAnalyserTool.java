@@ -221,8 +221,6 @@ public class CycleAnalyserTool extends AbstractGraphEditorTool {
     @Override
     public void activated(final GraphEditor editor) {
         super.activated(editor);
-        Circuit circuit = (Circuit) editor.getModel().getMathModel();
-        CircuitUtils.correctInitialState(circuit);
         updateState(editor);
         stateObserver = e -> updateState(editor);
         editor.getWorkspaceEntry().addObserver(stateObserver);
