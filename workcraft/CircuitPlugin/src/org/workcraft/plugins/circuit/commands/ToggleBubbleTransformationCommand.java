@@ -124,7 +124,10 @@ public class ToggleBubbleTransformationCommand extends AbstractTransformationCom
                 } else {
                     contact.setBothFunctions(FormulaUtils.invert(setFunction), FormulaUtils.invert(resetFunction));
                 }
-                contact.setInitToOne(!contact.getInitToOne());
+                // The output of a zero delay component already follows the new function
+                if (!isZeroDelayComponent) {
+                    contact.setInitToOne(!contact.getInitToOne());
+                }
             } else {
                 for (FunctionContact dependantContact: getDependantContacts(contact)) {
                     BooleanFormula setFunction = dependantContact.getSetFunction();

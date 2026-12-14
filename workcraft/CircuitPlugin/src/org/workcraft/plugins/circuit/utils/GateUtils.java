@@ -750,7 +750,8 @@ public final class GateUtils {
             circuit.setMathName(component.getFirstVisualInput(), inputName);
         }
         outputPin.setSetFunction(FormulaUtils.invert(outputPin.getSetFunction()));
-        if (!preserveInitToOne) {
+        // The output of a zero delay component already follows the new function
+        if (!preserveInitToOne && !component.getIsZeroDelay()) {
             outputPin.setInitToOne(!outputPin.getInitToOne());
         }
     }

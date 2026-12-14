@@ -67,7 +67,9 @@ public class InitialisationAnalyserTool extends AbstractGraphEditorTool {
         String expectedPinLegend = getHtmlPinLegend("&#x2610;", "Expected high / low");
         String propagatedPinLegend = getHtmlPinLegend("&#x25A0;", "Propagated high / low");
         String forcedPinLegend = getHtmlPinLegend("&#x25C6;", "Forced high / low");
-        JLabel legendLabel = new JLabel("<html><b>Pin initial state:</b><br>" + expectedPinLegend + "<br>" + propagatedPinLegend + "<br>" + forcedPinLegend + "</html>");
+        JLabel legendLabel = new JLabel("<html><b>Pin initial state:</b><br>" + expectedPinLegend + "<br>"
+                + propagatedPinLegend + "<br>" + forcedPinLegend + "</html>");
+
         JPanel legendPanel = new JPanel(new BorderLayout());
         legendPanel.setBorder(GuiUtils.getTitledBorder("<html><b>Gate highlight legend</b></html>"));
         legendPanel.add(colorLegendTable, BorderLayout.CENTER);

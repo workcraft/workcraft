@@ -69,10 +69,18 @@ public class Contact extends MathNode implements BooleanVariable {
         return type;
     }
 
+    /**
+     * Returns the stored initial state. For an output port the stored state is ignored, as the port follows
+     * its driver: use {@link org.workcraft.plugins.circuit.utils.CircuitUtils#findInitToOneFromDriver} instead.
+     */
     public boolean getInitToOne() {
         return initToOne;
     }
 
+    /**
+     * Sets the stored initial state. Setting it for an output port has no effect on the circuit, as the port
+     * follows its driver: set the initial state of the driver instead.
+     */
     public void setInitToOne(boolean value) {
         if (initToOne != value) {
             initToOne = value;

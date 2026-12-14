@@ -86,7 +86,11 @@ public final class CircuitUtils {
 
     public static boolean findInitToOneFromDriver(Circuit circuit, Contact contact) {
         Pair<Contact, Boolean> pair = CircuitUtils.findDriverAndInversionSkipZeroDelay(circuit, contact);
-        return (pair == null) ? contact.getInitToOne() : (pair.getFirst().getInitToOne() != pair.getSecond());
+        if (pair == null) {
+            // Nothing drives an output port, so it cannot go high
+            return !(contact.isPort() && contact.isOutput()) && contact.getInitToOne();
+        }
+        return pair.getFirst().getInitToOne() != pair.getSecond();
     }
 
     public static VisualContact findDriver(VisualCircuit circuit, VisualComponent contactOrJoint,
@@ -270,8 +274,6 @@ public final class CircuitUtils {
         }
         for (Contact signal : circuit.getOutputPorts()) {
             if (driver == CircuitUtils.findDriver(circuit, signal, transparentZeroDelayComponents)) {
-                // FIXME: Set initial state of output port from driver, so signal.getInitToOne() returns correct state
-                signal.setInitToOne(driver.getInitToOne());
                 return signal;
             }
         }
@@ -653,11 +655,7 @@ public final class CircuitUtils {
         if (!changedComponents.isEmpty()) {
             LogUtils.logInfo("Corrected initial state of " + changedComponents.size() + " zero delay component(s)");
         }
-        Collection<Contact> changedContacts = correctOutputPortInitialState(circuit);
-        if (!changedContacts.isEmpty()) {
-            LogUtils.logInfo("Corrected initial state of " + changedContacts.size() + " output ports(s)");
-        }
-        return !changedComponents.isEmpty() || !changedContacts.isEmpty();
+        return !changedComponents.isEmpty();
     }
 
     private static Collection<FunctionComponent> correctZeroDelayInitialState(Circuit circuit) {
@@ -670,18 +668,6 @@ public final class CircuitUtils {
                 if (initToOne != output.getInitToOne()) {
                     result.add(component);
                 }
-            }
-        }
-        return result;
-    }
-
-    private static Collection<Contact> correctOutputPortInitialState(Circuit circuit) {
-        Collection<Contact> result = new HashSet<>();
-        for (Contact contact : circuit.getOutputPorts()) {
-            boolean state = CircuitUtils.findInitToOneFromDriver(circuit, contact);
-            if (state != contact.getInitToOne()) {
-                contact.setInitToOne(state);
-                result.add(contact);
             }
         }
         return result;
