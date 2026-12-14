@@ -110,7 +110,7 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
 
         playButton = GuiUtils.createIconButton(PLAY_ICON, PLAY_HINT, event -> {
             if (timer == null) {
-                timer = new Timer(speedSlider.getDelay(), event1 -> stepForward(editor));
+                timer = new Timer(speedSlider.getDelay(), event1 -> stepTimer(editor));
                 timer.start();
                 random = false;
             } else if (!random) {
@@ -136,7 +136,7 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
 
         recordButton = GuiUtils.createIconButton(RECORD_ICON, RECORD_HINT, event -> {
             if (timer == null) {
-                timer = new Timer(speedSlider.getDelay(), event1 -> stepRandom(editor));
+                timer = new Timer(speedSlider.getDelay(), event1 -> stepTimer(editor));
                 timer.start();
                 random = true;
             } else if (random) {
@@ -464,6 +464,15 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
             int randomIndex = (int) (Math.random() * enabledUnderlyingNodes.size());
             MathNode underlyingNode = enabledUnderlyingNodes.get(randomIndex);
             executeUnderlyingNode(editor, underlyingNode);
+        }
+    }
+
+    // Play and Record share one timer and switch between them by the random flag
+    private void stepTimer(final GraphEditor editor) {
+        if (random) {
+            stepRandom(editor);
+        } else {
+            stepForward(editor);
         }
     }
 
