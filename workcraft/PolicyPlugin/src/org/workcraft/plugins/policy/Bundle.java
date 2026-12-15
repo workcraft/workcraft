@@ -2,8 +2,8 @@ package org.workcraft.plugins.policy;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.SequencedSet;
 
 import org.workcraft.annotations.IdentifierPrefix;
 import org.workcraft.dom.math.MathNode;
@@ -16,7 +16,7 @@ public class Bundle extends MathNode {
     public static final String PROPERTY_BUNDLED = "bundled";
     public static final String PROPERTY_UNBUNDLED = "unbundled";
 
-    private final Set<BundledTransition> transitions = new HashSet<>();
+    private final SequencedSet<BundledTransition> transitions = new LinkedHashSet<>();
 
     public void add(BundledTransition transition) {
         if (transition != null) {

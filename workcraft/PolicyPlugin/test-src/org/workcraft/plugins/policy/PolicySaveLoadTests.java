@@ -4,19 +4,24 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.w3c.dom.Element;
 import org.workcraft.Framework;
+import org.workcraft.dom.Node;
 import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.exceptions.SerialisationException;
 import org.workcraft.dom.visual.connections.VisualConnection;
 import org.workcraft.plugins.petri.VisualPlace;
+import org.workcraft.plugins.policy.serialisation.BundleSerialiser;
 import org.workcraft.utils.Hierarchy;
 import org.workcraft.utils.WorkUtils;
 import org.workcraft.utils.WorkspaceUtils;
+import org.workcraft.utils.XmlUtils;
 import org.workcraft.workspace.ModelEntry;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -76,6 +81,22 @@ class PolicySaveLoadTests {
         Assertions.assertEquals(srcLocalityConnections, Hierarchy.getChildrenOfType(locality, VisualConnection.class).size());
 
         framework.closeWork(srcWe);
+    }
+
+    // Saved in the order of bundling, so that saving after a load keeps the file and the model hash unchanged
+    @Test
+    void testBundleTransitionsInInsertionOrder() {
+        Policy policy = new Policy();
+        List<BundledTransition> transitions = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            transitions.add(policy.createNode("t" + i, null, BundledTransition.class));
+        }
+        Bundle bundle = policy.createBundle();
+        transitions.reversed().forEach(bundle::add);
+        Element element = XmlUtils.createDocument().createElement("node");
+        new BundleSerialiser().serialise(element, bundle, obj -> policy.getNodeReference((Node) obj), null, null);
+
+        Assertions.assertEquals("t7, t6, t5, t4, t3, t2, t1, t0", element.getAttribute("transitions"));
     }
 
     private Set<String> describeBundles(Policy policy) {
