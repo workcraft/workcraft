@@ -84,7 +84,7 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
     private JPanel panel;
 
     // cache of "excited" containers (the ones containing the excited simulation elements)
-    protected HashMap<Container, Boolean> excitedContainers = new HashMap<>();
+    private final HashMap<Container, Boolean> excitedContainers = new HashMap<>();
 
     protected Map<? extends MathNode, Integer> initialState;
     public HashMap<? extends MathNode, Integer> savedState;
@@ -829,16 +829,19 @@ public abstract class SimulationTool extends AbstractGraphEditorTool implements 
         }
         boolean result = false;
         for (Node node : container.getChildren()) {
-            if (node instanceof VisualComponent) {
-                String ref = model.getMathReference(node);
-                result = isEnabledUnderlyingNode(getUnderlyingNode(ref));
-            } else if (node instanceof Container) {
-                result = isContainerExcited(model, (Container) node);
-            }
+            result = isChildExcited(model, node) || ((node instanceof Container child) && isContainerExcited(model, child));
             if (result) break;
         }
         excitedContainers.put(container, result);
         return result;
+    }
+
+    protected boolean isChildExcited(VisualModel model, Node node) {
+        if (node instanceof VisualComponent) {
+            String ref = model.getMathReference(node);
+            return isEnabledUnderlyingNode(getUnderlyingNode(ref));
+        }
+        return false;
     }
 
     @Override

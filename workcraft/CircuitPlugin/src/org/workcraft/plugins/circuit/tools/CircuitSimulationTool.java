@@ -151,24 +151,8 @@ public class CircuitSimulationTool extends StgSimulationTool {
     }
 
     @Override
-    public boolean isContainerExcited(VisualModel model, Container container) {
-        if (excitedContainers.containsKey(container)) {
-            return excitedContainers.get(container);
-        }
-        boolean result = false;
-        for (Node node : container.getChildren()) {
-            if (node instanceof VisualContact contact) {
-                HashSet<SignalTransition> transitions = getContactExcitedTransitions(contact);
-                result = !transitions.isEmpty();
-            } else if (node instanceof Container) {
-                result = isContainerExcited(model, (Container) node);
-            }
-            if (result) {
-                break;
-            }
-        }
-        excitedContainers.put(container, result);
-        return result;
+    protected boolean isChildExcited(VisualModel model, Node node) {
+        return (node instanceof VisualContact contact) && !getContactExcitedTransitions(contact).isEmpty();
     }
 
     @Override

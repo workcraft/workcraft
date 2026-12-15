@@ -104,22 +104,8 @@ public class FstSimulationTool extends StgSimulationTool {
     }
 
     @Override
-    public boolean isContainerExcited(VisualModel model, Container container) {
-        if (excitedContainers.containsKey(container)) {
-            return excitedContainers.get(container);
-        }
-        boolean result = false;
-        for (Node node: container.getChildren()) {
-            if (node instanceof VisualEvent) {
-                result = result || (getExcitedTransitionOfNode(node) != null);
-            }
-            if (node instanceof Container) {
-                result = result || isContainerExcited(model, (Container) node);
-            }
-            if (result) break;
-        }
-        excitedContainers.put(container, result);
-        return result;
+    protected boolean isChildExcited(VisualModel model, Node node) {
+        return getExcitedTransitionOfNode(node) != null;
     }
 
     @Override

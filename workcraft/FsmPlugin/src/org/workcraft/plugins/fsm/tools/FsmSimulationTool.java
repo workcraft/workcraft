@@ -96,22 +96,8 @@ public class FsmSimulationTool extends PetriSimulationTool {
     }
 
     @Override
-    public boolean isContainerExcited(VisualModel model, Container container) {
-        if (excitedContainers.containsKey(container)) {
-            return excitedContainers.get(container);
-        }
-        boolean ret = false;
-        for (Node node: container.getChildren()) {
-            if (node instanceof VisualEvent) {
-                ret = ret || (getExcitedTransitionOfNode(node) != null);
-            }
-            if (node instanceof Container) {
-                ret = ret || isContainerExcited(model, (Container) node);
-            }
-            if (ret) break;
-        }
-        excitedContainers.put(container, ret);
-        return ret;
+    protected boolean isChildExcited(VisualModel model, Node node) {
+        return getExcitedTransitionOfNode(node) != null;
     }
 
     @Override
