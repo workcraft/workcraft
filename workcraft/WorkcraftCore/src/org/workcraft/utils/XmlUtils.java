@@ -194,7 +194,7 @@ public class XmlUtils {
 
     // The JDK transformer rejects only some of the characters not allowed in XML and writes the others as is,
     // giving a file that cannot be loaded
-    private static void checkCharacters(Node node) throws IOException {
+    static void checkCharacters(Node node) throws IOException {
         if (node instanceof CharacterData data) {
             checkText(data.getData());
         }

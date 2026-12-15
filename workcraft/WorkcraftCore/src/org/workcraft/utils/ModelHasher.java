@@ -16,17 +16,21 @@ import org.workcraft.exceptions.SerialisationException;
 import org.workcraft.plugins.builtin.serialisation.XMLModelSerialiser;
 import org.workcraft.workspace.ModelEntry;
 import org.workcraft.workspace.WorkspaceEntry;
-import org.xml.sax.SAXException;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -50,6 +54,7 @@ public final class ModelHasher {
     private static final String PATH_ATTRIBUTE = "path";
     private static final String ENUM_CLASS_ATTRIBUTE = "enum-class";
     private static final String COMMENT_CLASS_NAME = CommentNode.class.getName();
+    private static final String ABSTRACT_MODEL_INDENTATION = "\n    \n  ";
 
     private ModelHasher() {
     }
@@ -65,28 +70,54 @@ public final class ModelHasher {
         }
         try {
             XMLModelSerialiser serialiser = new XMLModelSerialiser(Framework.getInstance().getPluginManager());
-            ByteArrayOutputStream os = new ByteArrayOutputStream();
             mathModel.beforeSerialisation();
-            serialiser.serialise(mathModel, os, null);
-            return getHash(excludeNonSemantics(os.toByteArray()));
-        } catch (SerialisationException | IOException | SAXException e) {
+            Document document = serialiser.serialiseToDocument(mathModel, null);
+            // Characters not allowed in XML are rejected on save, so such a model gets no hash either
+            XmlUtils.checkCharacters(document);
+            return getSemanticHash(document);
+        } catch (SerialisationException | IOException e) {
             throw new RuntimeException(e);
         }
     }
 
     /**
-     * Remove from the serialised math model the data that does not affect verification results: the title, the
-     * paths of file references, the redundant enum classes and the comment nodes. The files that a result depends
-     * on are covered by the dependencies of the verification goal (hashed by content), and the paths are
-     * location-specific, as they are absolute for a loaded model.
+     * Canonical text of the serialised math model without the data that does not affect verification results: the
+     * title, the paths of file references, the redundant enum classes and the comment nodes. The files that a result
+     * depends on are covered by the dependencies of the verification goal (hashed by content), and the paths are
+     * location-specific, as they are absolute for a loaded model. The document is modified. It is normalised first,
+     * so the text is the same as for the document written to a file and loaded back, which merges adjacent text
+     * nodes and drops empty ones.
      */
-    static byte[] excludeNonSemantics(byte[] bytes) throws IOException, SAXException {
-        Document document = XmlUtils.loadDocument(new ByteArrayInputStream(bytes));
+    static String getSemanticText(Document document) {
+        excludeNonSemantics(document);
+        return getCanonicalText(document);
+    }
+
+    /**
+     * Hash of {@link #getSemanticText}, streamed into the digest rather than built as a whole. The document is
+     * modified.
+     */
+    static String getSemanticHash(Document document) throws IOException {
+        excludeNonSemantics(document);
+        MessageDigest digest = createDigest();
+        OutputStream os = new DigestOutputStream(OutputStream.nullOutputStream(), digest);
+        try (Writer writer = new BufferedWriter(new OutputStreamWriter(os, StandardCharsets.UTF_8))) {
+            appendCanonicalText(document.getDocumentElement(), writer);
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static void excludeNonSemantics(Document document) {
         Element modelElement = document.getDocumentElement();
+        modelElement.normalize();
         for (Element abstractModelElement : XmlUtils.getChildElements(ABSTRACT_MODEL_ELEMENT, modelElement)) {
             for (Element propertyElement : XmlUtils.getChildElements(PROPERTY_ELEMENT, abstractModelElement)) {
                 if (TITLE_PROPERTY_NAME.equals(propertyElement.getAttribute(NAME_ATTRIBUTE))) {
                     abstractModelElement.removeChild(propertyElement);
+                    // Hashes were computed from the saved text, where the indentation around the title remained
+                    if (!abstractModelElement.hasChildNodes()) {
+                        abstractModelElement.appendChild(document.createTextNode(ABSTRACT_MODEL_INDENTATION));
+                    }
                 }
             }
         }
@@ -112,8 +143,6 @@ public final class ModelHasher {
         }
         // Indentation of the removed elements must not remain in the document
         removeWhitespaceTextNodes(modelElement);
-
-        return getCanonicalText(document).getBytes(StandardCharsets.UTF_8);
     }
 
     /**
@@ -124,11 +153,16 @@ public final class ModelHasher {
      */
     static String getCanonicalText(Document document) {
         StringBuilder result = new StringBuilder();
-        appendCanonicalText(document.getDocumentElement(), result);
+        try {
+            appendCanonicalText(document.getDocumentElement(), result);
+        } catch (IOException e) {
+            // Not thrown by StringBuilder
+            throw new UncheckedIOException(e);
+        }
         return result.toString();
     }
 
-    private static void appendCanonicalText(Node node, StringBuilder result) {
+    private static void appendCanonicalText(Node node, Appendable result) throws IOException {
         if (node instanceof Element element) {
             String name = element.getTagName();
             result.append('<').append(name);
@@ -157,20 +191,26 @@ public final class ModelHasher {
         }
     }
 
-    private static void appendEscaped(String text, StringBuilder result) {
+    private static void appendEscaped(String text, Appendable result) throws IOException {
+        // Runs of plain characters are appended at once, as appending to a writer is slow per character
+        int start = 0;
         for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            switch (c) {
-                case '&' -> result.append("&amp;");
-                case '<' -> result.append("&lt;");
-                case '>' -> result.append("&gt;");
-                case '"' -> result.append("&quot;");
-                case '\t' -> result.append("&#9;");
-                case '\n' -> result.append("&#10;");
-                case '\r' -> result.append("&#13;");
-                default -> result.append(c);
+            String escaped = switch (text.charAt(i)) {
+                case '&' -> "&amp;";
+                case '<' -> "&lt;";
+                case '>' -> "&gt;";
+                case '"' -> "&quot;";
+                case '\t' -> "&#9;";
+                case '\n' -> "&#10;";
+                case '\r' -> "&#13;";
+                default -> null;
+            };
+            if (escaped != null) {
+                result.append(text, start, i).append(escaped);
+                start = i + 1;
             }
         }
+        result.append(text, start, text.length());
     }
 
     /**
@@ -234,24 +274,18 @@ public final class ModelHasher {
      * Hash of the concatenation of the parts, where each part is length-prefixed to avoid ambiguity.
      */
     public static String getHash(String... parts) {
-        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        MessageDigest digest = createDigest();
         for (String part : parts) {
             byte[] bytes = (part == null ? "" : part).getBytes(StandardCharsets.UTF_8);
-            byte[] prefix = (bytes.length + ":").getBytes(StandardCharsets.UTF_8);
-            os.write(prefix, 0, prefix.length);
-            os.write(bytes, 0, bytes.length);
+            digest.update((bytes.length + ":").getBytes(StandardCharsets.UTF_8));
+            digest.update(bytes);
         }
-        return getHash(os.toByteArray());
+        return HexFormat.of().formatHex(digest.digest());
     }
 
-    private static String getHash(byte[] bytes) {
+    private static MessageDigest createDigest() {
         try {
-            MessageDigest digest = MessageDigest.getInstance(HASH_ALGORITHM);
-            StringBuilder result = new StringBuilder();
-            for (byte b : digest.digest(bytes)) {
-                result.append(String.format("%02x", b));
-            }
-            return result.toString();
+            return MessageDigest.getInstance(HASH_ALGORITHM);
         } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException(e);
         }
