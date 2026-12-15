@@ -4,3 +4,7 @@ dependencies {
     implementation project(':StgPlugin')
     implementation project(':MpsatVerificationPlugin')
 }
+
+ext.excludeFromCoverage = [
+    'org/workcraft/plugins/policy/tools/',
+]

@@ -3,3 +3,7 @@ dependencies {
     implementation project(':GraphPlugin')
     implementation project(':PetriPlugin')
 }
+
+ext.excludeFromCoverage = [
+    'org/workcraft/plugins/fsm/tools/',
+]

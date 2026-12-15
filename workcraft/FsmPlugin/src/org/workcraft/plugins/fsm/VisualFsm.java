@@ -20,6 +20,7 @@ import org.workcraft.plugins.fsm.tools.FsmSimulationTool;
 import org.workcraft.utils.Hierarchy;
 
 import java.util.Collection;
+import java.util.Objects;
 
 @DisplayName("Finite State Machine")
 public class VisualFsm extends AbstractVisualModel {
@@ -84,7 +85,7 @@ public class VisualFsm extends AbstractVisualModel {
 
     public Collection<VisualEvent> getVisualEvents(Symbol symbol) {
         return Hierarchy.getDescendantsOfType(getRoot(), VisualEvent.class,
-                event -> event.getReferencedConnection().getSymbol().equals(symbol));
+                event -> Objects.equals(event.getReferencedConnection().getSymbol(), symbol));
     }
 
     @Override
