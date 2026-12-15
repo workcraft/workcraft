@@ -30,8 +30,7 @@ class WtgModelHashTests {
 
         Framework framework = Framework.getInstance();
         WorkspaceEntry we = framework.loadWork(file);
-        // A reloaded copy of the open model has the signal name doubled in the event references
-        Assertions.assertNotEquals(fileHash, ModelHasher.getFileHash(file));
+        Assertions.assertEquals(fileHash, ModelHasher.getFileHash(file));
 
         framework.closeWork(we);
     }

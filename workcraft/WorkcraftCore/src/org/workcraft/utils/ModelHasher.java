@@ -253,14 +253,20 @@ public final class ModelHasher {
     /**
      * Hash of the model in a file that a verification result depends on, e.g. the environment or a refinement of
      * a circuit. Only work files are supported (as the files used by verification commands can be assumed to be),
-     * and the model is loaded in the same way as when it is used, including unsaved changes if the file is open.
-     * The hash is then calculated for the model math layer, as for the verified model itself.
+     * and the model is loaded in the same way as when it is used. If the file is open, its model is hashed as it
+     * is, including unsaved changes. The hash is calculated for the model math layer, as for the verified model
+     * itself.
      *
      * @return {@link #NO_FILE_HASH} if there is no file, or null if the model cannot be read from the file
      */
     public static String getFileHash(File file) {
         if ((file == null) || !file.exists()) {
             return NO_FILE_HASH;
+        }
+        // Hashed directly, as copying the open model (WorkUtils.loadModel) takes far longer than hashing it
+        WorkspaceEntry we = Framework.getInstance().getWorkspace().getWork(file);
+        if (we != null) {
+            return getMathHash(we);
         }
         try {
             ModelEntry me = WorkUtils.loadModel(file);
