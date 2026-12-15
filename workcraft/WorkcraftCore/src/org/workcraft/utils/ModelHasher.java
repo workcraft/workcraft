@@ -18,7 +18,6 @@ import org.workcraft.workspace.ModelEntry;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.io.BufferedWriter;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -31,6 +30,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -104,7 +104,7 @@ public final class ModelHasher {
         try (Writer writer = new BufferedWriter(new OutputStreamWriter(os, StandardCharsets.UTF_8))) {
             appendCanonicalText(document.getDocumentElement(), writer);
         }
-        return toHex(digest.digest());
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     private static void excludeNonSemantics(Document document) {
@@ -274,18 +274,13 @@ public final class ModelHasher {
      * Hash of the concatenation of the parts, where each part is length-prefixed to avoid ambiguity.
      */
     public static String getHash(String... parts) {
-        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        MessageDigest digest = createDigest();
         for (String part : parts) {
             byte[] bytes = (part == null ? "" : part).getBytes(StandardCharsets.UTF_8);
-            byte[] prefix = (bytes.length + ":").getBytes(StandardCharsets.UTF_8);
-            os.write(prefix, 0, prefix.length);
-            os.write(bytes, 0, bytes.length);
+            digest.update((bytes.length + ":").getBytes(StandardCharsets.UTF_8));
+            digest.update(bytes);
         }
-        return getHash(os.toByteArray());
-    }
-
-    private static String getHash(byte[] bytes) {
-        return toHex(createDigest().digest(bytes));
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     private static MessageDigest createDigest() {
@@ -294,14 +289,6 @@ public final class ModelHasher {
         } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException(e);
         }
-    }
-
-    private static String toHex(byte[] bytes) {
-        StringBuilder result = new StringBuilder();
-        for (byte b : bytes) {
-            result.append(String.format("%02x", b));
-        }
-        return result.toString();
     }
 
 }

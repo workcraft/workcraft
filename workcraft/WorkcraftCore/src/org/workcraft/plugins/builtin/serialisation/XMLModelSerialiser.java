@@ -38,19 +38,14 @@ public class XMLModelSerialiser implements ModelSerialiser<ReferenceProducer, Re
     public ReferenceProducer serialise(final Model<?, ?> model, OutputStream out, ReferenceProducer refs)
             throws SerialisationException {
 
-        ReferenceProducer internalRefs = getInternalReferences(model);
-        Document doc = serialiseToDocument(model, internalRefs, refs);
+        Document doc = serialiseToDocument(model, refs);
         try {
             XmlUtils.writeDocument(doc, out);
         } catch (IOException e) {
             throw new SerialisationException(e);
         }
 
-        return internalRefs;
-    }
-
-    public Document serialiseToDocument(Model<?, ?> model, ReferenceProducer refs) throws SerialisationException {
-        return serialiseToDocument(model, getInternalReferences(model), refs);
+        return getInternalReferences(model);
     }
 
     private static ReferenceProducer getInternalReferences(Model<?, ?> model) {
@@ -62,14 +57,12 @@ public class XMLModelSerialiser implements ModelSerialiser<ReferenceProducer, Re
         };
     }
 
-    private Document serialiseToDocument(Model<?, ?> model, ReferenceProducer internalRefs, ReferenceProducer refs)
-            throws SerialisationException {
-
+    public Document serialiseToDocument(Model<?, ?> model, ReferenceProducer refs) throws SerialisationException {
         Document doc = XmlUtils.createDocument();
         Element modelElement = doc.createElement("model");
         Element rootElement = doc.createElement("root");
 
-        serialisation.begin(internalRefs, refs);
+        serialisation.begin(getInternalReferences(model), refs);
 
         serialisation.serialise(modelElement, model);
         serialisation.serialise(rootElement, model.getRoot());
