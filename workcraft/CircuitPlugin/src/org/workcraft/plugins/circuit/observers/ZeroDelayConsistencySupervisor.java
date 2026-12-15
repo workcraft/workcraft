@@ -97,8 +97,6 @@ public class ZeroDelayConsistencySupervisor extends StateSupervisor {
         }
     }
 
-    // The model's connection tracker may get this event after this supervisor, so the changed connection
-    // is taken from the event rather than looked up in the model
     @Override
     public void handleHierarchyEvent(HierarchyEvent e) {
         for (Node node : e.getAffectedNodes()) {

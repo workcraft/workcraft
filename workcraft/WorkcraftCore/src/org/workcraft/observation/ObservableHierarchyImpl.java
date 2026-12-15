@@ -1,10 +1,11 @@
 package org.workcraft.observation;
 
-import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.SequencedSet;
 
 public class ObservableHierarchyImpl implements ObservableHierarchy {
 
-    private final HashSet<HierarchyObserver> observers = new HashSet<>();
+    private final SequencedSet<HierarchyObserver> observers = new LinkedHashSet<>();
 
     @Override
     public void addObserver(HierarchyObserver obs) {
