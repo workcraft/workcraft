@@ -5,13 +5,96 @@ import org.junit.jupiter.api.Test;
 import org.workcraft.dom.math.MathConnection;
 import org.workcraft.dom.math.MathGroup;
 import org.workcraft.dom.math.MathNode;
+import org.workcraft.observation.HierarchyEvent;
+import org.workcraft.observation.HierarchySupervisor;
+import org.workcraft.observation.NodesAddedEvent;
+import org.workcraft.observation.NodesDeletedEvent;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 class NodeContextTrackerTests {
 
     static class MockNode extends MathNode {
 
+    }
+
+    // Records the preset of the second node of every added or deleted connection, as the tracker sees it then
+    private static class PresetRecorder extends HierarchySupervisor {
+
+        private final NodeContextTracker<MockNode, MathConnection> tracker;
+        private final List<Set<MockNode>> presets = new ArrayList<>();
+
+        PresetRecorder(NodeContextTracker<MockNode, MathConnection> tracker) {
+            this.tracker = tracker;
+        }
+
+        @Override
+        public void handleEvent(HierarchyEvent e) {
+            if (!(e instanceof NodesAddedEvent) && !(e instanceof NodesDeletedEvent)) {
+                return;
+            }
+            for (Node node : e.getAffectedNodes()) {
+                if (node instanceof MathConnection connection) {
+                    presets.add(new HashSet<>(tracker.getPreset((MockNode) connection.getSecond())));
+                }
+            }
+        }
+
+    }
+
+    private static List<PresetRecorder> attachRecorders(MathGroup group,
+            NodeContextTracker<MockNode, MathConnection> tracker) {
+
+        List<PresetRecorder> result = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            PresetRecorder recorder = new PresetRecorder(tracker);
+            recorder.attach(group, false);
+            result.add(recorder);
+        }
+        return result;
+    }
+
+    // Supervisors attached after the tracker see the changed connection, as the tracker is notified first
+    @Test
+    void testSupervisorsSeeChangedConnection() {
+        MathGroup group = new MathGroup();
+        MockNode n1 = new MockNode();
+        MockNode n2 = new MockNode();
+        group.add(n1);
+        group.add(n2);
+        NodeContextTracker<MockNode, MathConnection> tracker = new NodeContextTracker<>();
+        tracker.attach(group);
+        List<PresetRecorder> recorders = attachRecorders(group, tracker);
+        MathConnection connection = new MathConnection(n1, n2);
+        group.add(connection);
+        group.remove(connection);
+
+        for (PresetRecorder recorder : recorders) {
+            Assertions.assertEquals(List.of(Set.of(n1), Set.of()), recorder.presets);
+        }
+    }
+
+    // A container added later gets its observers in the order of its parent, so the tracker stays first
+    @Test
+    void testSupervisorsSeeConnectionInAddedContainer() {
+        MathGroup group = new MathGroup();
+        NodeContextTracker<MockNode, MathConnection> tracker = new NodeContextTracker<>();
+        tracker.attach(group);
+        List<PresetRecorder> recorders = attachRecorders(group, tracker);
+        MathGroup subgroup = new MathGroup();
+        MockNode n1 = new MockNode();
+        MockNode n2 = new MockNode();
+        subgroup.add(n1);
+        subgroup.add(n2);
+        group.add(subgroup);
+        subgroup.add(new MathConnection(n1, n2));
+
+        for (PresetRecorder recorder : recorders) {
+            Assertions.assertEquals(List.of(Set.of(n1)), recorder.presets);
+        }
     }
 
     @Test

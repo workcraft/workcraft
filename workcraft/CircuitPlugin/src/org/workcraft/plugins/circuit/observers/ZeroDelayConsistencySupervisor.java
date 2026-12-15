@@ -2,7 +2,6 @@ package org.workcraft.plugins.circuit.observers;
 
 import org.workcraft.dom.Node;
 import org.workcraft.dom.math.MathConnection;
-import org.workcraft.dom.math.MathNode;
 import org.workcraft.exceptions.ArgumentException;
 import org.workcraft.observation.*;
 import org.workcraft.plugins.circuit.Circuit;
@@ -97,32 +96,18 @@ public class ZeroDelayConsistencySupervisor extends StateSupervisor {
         }
     }
 
-    // The model's connection tracker may get this event after this supervisor, so the changed connection
-    // is taken from the event rather than looked up in the model
     @Override
     public void handleHierarchyEvent(HierarchyEvent e) {
+        if (!(e instanceof NodesAddedEvent) && !(e instanceof NodesDeletedEvent)) {
+            return;
+        }
         for (Node node : e.getAffectedNodes()) {
             if (node instanceof MathConnection connection) {
-                if (e instanceof NodesAddedEvent) {
-                    Contact driver = CircuitUtils.findDriver(circuit, connection.getFirst(), false);
-                    if (driver != null) {
-                        updateZeroDelayInputState(connection.getSecond(), driver.getInitToOne());
+                for (Contact driven : CircuitUtils.findDriven(circuit, connection.getSecond(), false)) {
+                    if ((driven.getParent() instanceof FunctionComponent component) && component.getIsZeroDelay()) {
+                        updateInitialState(component);
                     }
-                } else if (e instanceof NodesDeletedEvent) {
-                    updateZeroDelayInputState(connection.getSecond(), null);
                 }
-            }
-        }
-    }
-
-    // A null state means the input is now undriven and keeps its own stored state
-    private void updateZeroDelayInputState(MathNode node, Boolean state) {
-        for (Contact driven : CircuitUtils.findDriven(circuit, node, false)) {
-            if ((driven.getParent() instanceof FunctionComponent component) && component.getIsZeroDelay()
-                    && (component.getGateOutput() != null)) {
-
-                boolean inputState = (state == null) ? driven.getInitToOne() : state;
-                component.getGateOutput().setInitToOne(component.isInverter() != inputState);
             }
         }
     }

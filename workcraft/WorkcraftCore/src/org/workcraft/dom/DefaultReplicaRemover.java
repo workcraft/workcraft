@@ -9,7 +9,6 @@ import org.workcraft.utils.Hierarchy;
 
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.Set;
 
 public class DefaultReplicaRemover extends HierarchySupervisor {
     private final NodeContext<?, ?> nct;
@@ -48,12 +47,8 @@ public class DefaultReplicaRemover extends HierarchySupervisor {
                     if (connection.getSecond() instanceof Replica) {
                         replica = connection.getSecond();
                     }
-                    if (replica instanceof Replica) {
-                        Set<Connection> connections = new HashSet<>(nct.getConnections(replica));
-                        connections.removeAll(affectedNodes);
-                        if (connections.isEmpty()) {
-                            removeReplica((Replica) replica);
-                        }
+                    if ((replica instanceof Replica) && nct.getConnections(replica).isEmpty()) {
+                        removeReplica((Replica) replica);
                     }
                 }
                 if (node instanceof Replicable replicable) {
