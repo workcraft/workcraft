@@ -38,12 +38,32 @@ public class XMLModelSerialiser implements ModelSerialiser<ReferenceProducer, Re
     public ReferenceProducer serialise(final Model<?, ?> model, OutputStream out, ReferenceProducer refs)
             throws SerialisationException {
 
-        ReferenceProducer internalRefs = obj -> {
+        ReferenceProducer internalRefs = getInternalReferences(model);
+        Document doc = serialiseToDocument(model, internalRefs, refs);
+        try {
+            XmlUtils.writeDocument(doc, out);
+        } catch (IOException e) {
+            throw new SerialisationException(e);
+        }
+
+        return internalRefs;
+    }
+
+    public Document serialiseToDocument(Model<?, ?> model, ReferenceProducer refs) throws SerialisationException {
+        return serialiseToDocument(model, getInternalReferences(model), refs);
+    }
+
+    private static ReferenceProducer getInternalReferences(Model<?, ?> model) {
+        return obj -> {
             if (obj instanceof Node) {
                 return model.getNodeReference((Node) obj);
             }
             return null;
         };
+    }
+
+    private Document serialiseToDocument(Model<?, ?> model, ReferenceProducer internalRefs, ReferenceProducer refs)
+            throws SerialisationException {
 
         Document doc = XmlUtils.createDocument();
         Element modelElement = doc.createElement("model");
@@ -58,13 +78,7 @@ public class XMLModelSerialiser implements ModelSerialiser<ReferenceProducer, Re
 
         doc.appendChild(modelElement);
         modelElement.appendChild(rootElement);
-        try {
-            XmlUtils.writeDocument(doc, out);
-        } catch (IOException e) {
-            throw new SerialisationException(e);
-        }
-
-        return internalRefs;
+        return doc;
     }
 
 }
