@@ -73,6 +73,22 @@ class VerificationResultStoreTests {
     }
 
     @Test
+    void testFileHashOfOpenWorkIncludesUnsavedChanges() throws DeserialisationException, URISyntaxException {
+        File workFile = getResourceFile("vme.stg.work");
+        String savedHash = ModelHasher.getFileHash(workFile);
+        WorkspaceEntry we = Framework.getInstance().loadWork(workFile);
+        Assertions.assertEquals(savedHash, ModelHasher.getFileHash(workFile));
+
+        WorkspaceUtils.getAs(we, Stg.class).createPlace("pUnsaved", null);
+        String unsavedHash = ModelHasher.getFileHash(workFile);
+        Assertions.assertNotEquals(savedHash, unsavedHash);
+        Assertions.assertEquals(ModelHasher.getMathHash(we), unsavedHash);
+
+        Framework.getInstance().closeWork(we);
+        Assertions.assertEquals(savedHash, ModelHasher.getFileHash(workFile));
+    }
+
+    @Test
     void testHashIsStableAndIgnoresVisualLayer()throws DeserialisationException {
         WorkspaceEntry we = loadVmeWork();
         String hash = ModelHasher.getMathHash(we);
