@@ -148,18 +148,20 @@ public class HierarchyReferenceManager extends HierarchySupervisor implements Re
             provider = topProvider;
         }
         NamespaceProvider component = null;
-        String result = "";
+        StringBuilder result = new StringBuilder();
         do {
             component = getNamespaceProvider(node);
             if (component != null) {
                 String name = getNameManager(component).getName(node);
                 // The unnamed component just returns null.
                 if (name == null) return null;
-                result = name + result;
-                node = node.getParent();
+                result.insert(0, name);
+                // Skip containers that are not namespace providers (e.g. Signal of an event), as the node name
+                // is unique in its namespace provider
+                node = component;
             }
-        } while ((node != null) && (component != null) && (component != provider));
-        return result;
+        } while ((component != null) && (component != provider));
+        return result.toString();
     }
 
     @Override
