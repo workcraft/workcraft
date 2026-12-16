@@ -2,6 +2,7 @@ package org.workcraft.plugins.mpsat_verification;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.workcraft.Framework;
@@ -15,6 +16,7 @@ import org.workcraft.plugins.mpsat_verification.tasks.NwayConformationTask;
 import org.workcraft.plugins.mpsat_verification.tasks.OutputDeterminacyTask;
 import org.workcraft.plugins.mpsat_verification.tasks.RefinementTask;
 import org.workcraft.plugins.mpsat_verification.tasks.VerificationChainOutput;
+import org.workcraft.plugins.pcomp.PcompSettings;
 import org.workcraft.plugins.petri.PetriModel;
 import org.workcraft.plugins.stg.Stg;
 import org.workcraft.plugins.stg.interop.StgExporter;
@@ -22,7 +24,10 @@ import org.workcraft.plugins.stg.interop.StgFormat;
 import org.workcraft.plugins.stg.utils.StgUtils;
 import org.workcraft.tasks.Result;
 import org.workcraft.tasks.Task;
+import org.workcraft.utils.BackendUtils;
+import org.workcraft.utils.DesktopApi;
 import org.workcraft.utils.PackageUtils;
+import org.workcraft.utils.WorkUtils;
 import org.workcraft.utils.WorkspaceUtils;
 import org.workcraft.workspace.WorkspaceEntry;
 
@@ -38,6 +43,10 @@ class CompositionExportFailureTests {
     private static final String STG_FILE_EXTENSION = StgFormat.getInstance().getExtension();
     private static final String DEV_STG_FILE_NAME = StgUtils.DEVICE_FILE_PREFIX + STG_FILE_EXTENSION;
     private static final String ENV_STG_FILE_NAME = StgUtils.ENVIRONMENT_FILE_PREFIX + STG_FILE_EXTENSION;
+    private static final String MOD_SYS_STG_FILE_NAME = StgUtils.SYSTEM_FILE_PREFIX + StgUtils.MODIFIED_FILE_SUFFIX
+            + STG_FILE_EXTENSION;
+
+    private static final String COMPOSITION_SHADOW_STG_FILE_NAME = "composition-shadow" + STG_FILE_EXTENSION;
 
     private static String failingFileName;
 
@@ -94,6 +103,7 @@ class CompositionExportFailureTests {
         final Framework framework = Framework.getInstance();
         framework.init();
         framework.getPluginManager().registerExporter(FailingStgExporter.class);
+        PcompSettings.setCommand(BackendUtils.getTemplateToolPath("UnfoldingTools", "pcomp"));
     }
 
     @AfterEach
@@ -107,6 +117,7 @@ class CompositionExportFailureTests {
         File envFile = getFile("env.stg.work");
         assertExportFailure(new ConformationTask(we, envFile), ENV_STG_FILE_NAME);
         assertExportFailure(new ConformationTask(we, envFile), DEV_STG_FILE_NAME);
+        assertCompositionExportFailure(new ConformationTask(we, envFile), MOD_SYS_STG_FILE_NAME);
     }
 
     @Test
@@ -114,18 +125,23 @@ class CompositionExportFailureTests {
         WorkspaceEntry we = loadWork("vme.stg.work");
         assertExportFailure(new OutputDeterminacyTask(we), DEV_STG_FILE_NAME);
         assertExportFailure(new OutputDeterminacyTask(we), ENV_STG_FILE_NAME);
+        assertCompositionExportFailure(new OutputDeterminacyTask(we), MOD_SYS_STG_FILE_NAME);
     }
 
     @Test
     void testRefinementExportFailure() throws DeserialisationException {
         WorkspaceEntry we = loadWork("mode_selector-csc.stg.work");
-        Stg stg = WorkspaceUtils.getAs(we, Stg.class);
         File specificationFile = getFile("mode_selector.stg.work");
-        assertExportFailure(new RefinementTask(we, stg, specificationFile, false, false, true),
-                "specification" + STG_FILE_EXTENSION);
+        assertExportFailure(createRefinementTask(we, specificationFile), "specification" + STG_FILE_EXTENSION);
+        assertExportFailure(createRefinementTask(we, specificationFile), "implementation" + STG_FILE_EXTENSION);
+        assertCompositionExportFailure(createRefinementTask(we, specificationFile), COMPOSITION_SHADOW_STG_FILE_NAME);
+    }
 
-        assertExportFailure(new RefinementTask(we, stg, specificationFile, false, false, true),
-                "implementation" + STG_FILE_EXTENSION);
+    private RefinementTask createRefinementTask(WorkspaceEntry we, File specificationFile) {
+        // The task modifies the implementation STG, so pass a clone as the command does (the work is shared
+        // with other tests, as loading an open work returns it)
+        Stg stg = WorkspaceUtils.getAs(WorkUtils.cloneModel(we.getModelEntry()), Stg.class);
+        return new RefinementTask(we, stg, specificationFile, false, false, true);
     }
 
     @Test
@@ -135,6 +151,15 @@ class CompositionExportFailureTests {
 
         assertExportFailure(new NwayConformationTask(wes, Collections.emptyMap()),
                 wes.get(1).getTitle() + STG_FILE_EXTENSION);
+
+        assertCompositionExportFailure(new NwayConformationTask(wes, Collections.emptyMap()),
+                COMPOSITION_SHADOW_STG_FILE_NAME);
+    }
+
+    private void assertCompositionExportFailure(Task<VerificationChainOutput> task, String fileName) {
+        // Composition runs pcomp, skipped on macOS as in the other backend tests
+        Assumptions.assumeFalse(DesktopApi.getOs().isMac());
+        assertExportFailure(task, fileName);
     }
 
     private void assertExportFailure(Task<VerificationChainOutput> task, String fileName) {
