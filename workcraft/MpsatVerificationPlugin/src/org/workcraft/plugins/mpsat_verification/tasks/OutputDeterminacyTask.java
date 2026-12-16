@@ -203,9 +203,13 @@ public class OutputDeterminacyTask implements Task<VerificationChainOutput> {
 
         File modSysStgFile = new File(directory, MOD_SYS_STG_FILE_NAME);
         Result<? extends ExportOutput> exportResult = StgUtils.exportStg(sysStg, modSysStgFile, monitor);
+        if (!exportResult.isSuccess()) {
+            return new Result<>(exportResult.getOutcome(), payload.applyExportResult(exportResult));
+        }
+
         CompositionExportOutput sysExportOutput = new CompositionExportOutput(modSysStgFile, compositionData);
 
-        return new Result<>(exportResult.getOutcome(), payload
+        return Result.success(payload
                 .applyExportResult(Result.success(sysExportOutput))
                 .applyVerificationParameters(verificationParameters));
     }
