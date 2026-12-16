@@ -8,9 +8,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.workcraft.Framework;
 import org.workcraft.exceptions.DeserialisationException;
+import org.workcraft.exceptions.InvalidConnectionException;
+import org.workcraft.formula.And;
+import org.workcraft.formula.Not;
+import org.workcraft.formula.Or;
 import org.workcraft.plugins.circuit.commands.*;
 import org.workcraft.plugins.circuit.utils.CircuitUtils;
 import org.workcraft.plugins.circuit.utils.CircuitVerificationGoals;
+import org.workcraft.plugins.circuit.utils.GateUtils;
 import org.workcraft.plugins.mpsat_verification.MpsatVerificationSettings;
 import org.workcraft.plugins.mpsat_verification.utils.CachedVerificationUtils;
 import org.workcraft.plugins.pcomp.PcompSettings;
@@ -24,6 +29,7 @@ import org.workcraft.verification.CachedVerification;
 import org.workcraft.verification.VerificationGoal;
 import org.workcraft.verification.VerificationRecord;
 import org.workcraft.verification.VerificationResultStore;
+import org.workcraft.workspace.ModelEntry;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.io.File;
@@ -302,6 +308,81 @@ class CachedVerificationTests {
 
         disableTools();
         Assertions.assertTrue(new CombinedVerificationCommand().execute(we));
+
+        framework.closeWork(we);
+    }
+
+    @Test
+    void testStuckGatesMakeOutputPersistencyVacuous()
+            throws DeserialisationException, URISyntaxException, InvalidConnectionException {
+
+        Framework framework = Framework.getInstance();
+        WorkspaceEntry emptyWe = framework.createWork(new ModelEntry(new CircuitDescriptor(), new Circuit()), null);
+        Assertions.assertFalse(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(emptyWe));
+        framework.closeWork(emptyWe);
+
+        WorkspaceEntry we = framework.loadWork(getResourceFile("celement.circuit.work"));
+        VisualCircuit circuit = WorkspaceUtils.getAs(we, VisualCircuit.class);
+        circuit.getMathModel().getFunctionComponents().forEach(component -> component.setIsEnvironment(true));
+        VisualContact in1 = circuit.getVisualComponentByMathReference("in1", VisualContact.class);
+        VisualFunctionComponent buffer = GateUtils.createBufferGate(circuit);
+        VisualFunctionContact bufferInput = buffer.getFirstVisualInput();
+        Assertions.assertFalse(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we));
+
+        circuit.connect(in1, bufferInput);
+        Assertions.assertFalse(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we));
+
+        CircuitUtils.disconnectContact(circuit, bufferInput);
+        VisualFunctionComponent constant = GateUtils.createConst1Gate(circuit);
+        circuit.connect(constant.getGateOutput(), bufferInput);
+        // Buffer is excited, as its output is initially low
+        Assertions.assertFalse(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we));
+
+        buffer.getGateOutput().setInitToOne(true);
+        Assertions.assertTrue(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we));
+
+        // Constant 0 keeps the output of AND gate low, whatever its other input does
+        VisualFunctionComponent zero = GateUtils.createConst0Gate(circuit);
+        VisualFunctionComponent andGate = GateUtils.createAndGate(circuit, 2);
+        circuit.connect(zero.getGateOutput(), andGate.getVisualInputs().get(0));
+        circuit.connect(in1, andGate.getVisualInputs().get(1));
+        Assertions.assertTrue(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we));
+
+        // Feedback holds the output of AND gate low, whatever its other input does
+        VisualFunctionComponent loopGate = GateUtils.createAndGate(circuit, 2);
+        circuit.connect(loopGate.getGateOutput(), loopGate.getVisualInputs().get(0));
+        circuit.connect(in1, loopGate.getVisualInputs().get(1));
+        Assertions.assertTrue(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we));
+
+        // Tied data inputs keep the output of MUX high, whatever its select input does
+        VisualFunctionComponent mux = GateUtils.createAndGate(circuit, 3);
+        List<VisualContact> muxInputs = mux.getVisualInputs();
+        Contact select = muxInputs.get(0).getReferencedComponent();
+        Contact data0 = muxInputs.get(1).getReferencedComponent();
+        Contact data1 = muxInputs.get(2).getReferencedComponent();
+        mux.getGateOutput().setSetFunction(new Or(new And(new Not(select), data0), new And(select, data1)));
+        mux.getGateOutput().setInitToOne(true);
+        circuit.connect(in1, muxInputs.get(0));
+        circuit.connect(constant.getGateOutput(), muxInputs.get(1));
+        circuit.connect(constant.getGateOutput(), muxInputs.get(2));
+        Assertions.assertTrue(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we));
+
+        // Reset tied to constant 0 keeps the output of generalised C-element high, whatever its set input does
+        VisualFunctionComponent celement = GateUtils.createAndGate(circuit, 2);
+        List<VisualContact> celementInputs = celement.getVisualInputs();
+        celement.getGateOutput().setBothFunctions(celementInputs.get(0).getReferencedComponent(),
+                celementInputs.get(1).getReferencedComponent());
+
+        celement.getGateOutput().setInitToOne(true);
+        circuit.connect(in1, celementInputs.get(0));
+        circuit.connect(zero.getGateOutput(), celementInputs.get(1));
+        Assertions.assertTrue(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we));
+
+        // Reset tied to constant 1 keeps low the output that has no set function
+        VisualFunctionComponent resetGate = GateUtils.createAndGate(circuit, 1);
+        resetGate.getGateOutput().setBothFunctions(null, resetGate.getFirstVisualInput().getReferencedComponent());
+        circuit.connect(constant.getGateOutput(), resetGate.getFirstVisualInput());
+        Assertions.assertTrue(CircuitVerificationGoals.OUTPUT_PERSISTENCY.isVacuousFor(we));
 
         framework.closeWork(we);
     }

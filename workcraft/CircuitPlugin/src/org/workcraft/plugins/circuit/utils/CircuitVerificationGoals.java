@@ -1,8 +1,16 @@
 package org.workcraft.plugins.circuit.utils;
 
+import org.workcraft.formula.BooleanFormula;
+import org.workcraft.formula.FormulaUtils;
+import org.workcraft.formula.One;
+import org.workcraft.formula.Zero;
+import org.workcraft.formula.bdd.BddManager;
+import org.workcraft.formula.bdd.JddBddManager;
+import org.workcraft.formula.workers.BooleanWorker;
+import org.workcraft.formula.workers.CleverBooleanWorker;
 import org.workcraft.plugins.circuit.Circuit;
-import org.workcraft.plugins.circuit.CircuitComponent;
 import org.workcraft.plugins.circuit.FunctionComponent;
+import org.workcraft.plugins.circuit.FunctionContact;
 import org.workcraft.plugins.stg.Stg;
 import org.workcraft.plugins.stg.utils.StgUtils;
 import org.workcraft.utils.FileUtils;
@@ -15,16 +23,23 @@ import org.workcraft.workspace.WorkspaceEntry;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * Verification goals for a circuit (non-hierarchical) with respect to its environment STG. Different commands
  * (e.g. MPSat and Determinator) may perform the same goal.
  */
 public final class CircuitVerificationGoals {
+
+    // Reduces most functions to constants, so that BDDs are built only for the rest
+    private static final BooleanWorker WORKER = CleverBooleanWorker.getInstance();
 
     private static final Predicate<WorkspaceEntry> CIRCUIT_APPLICABILITY
             = we -> WorkspaceUtils.isApplicable(we, Circuit.class);
@@ -47,8 +62,8 @@ public final class CircuitVerificationGoals {
             "circuit.output-persistency", "Output persistency", true,
             FLAT_CIRCUIT_APPLICABILITY, CircuitVerificationGoals::getOutputPersistencyExceptions)
             .setOrder(20).setDependencies(CircuitVerificationGoals::getDependencies)
-            .setVacuity(CircuitVerificationGoals::hasOnlyEnvironmentComponents,
-                    "all gates are treated as environment");
+            .setVacuity(CircuitVerificationGoals::hasOnlyEnvironmentOrStuckComponents,
+                    "all gates are treated as environment or never switch");
 
     /**
      * An input that is an elementary cycle in the environment STG can always toggle, so the system never deadlocks.
@@ -104,9 +119,81 @@ public final class CircuitVerificationGoals {
                 .anyMatch(component -> component.getRefinementFile() != null);
     }
 
-    private static boolean hasOnlyEnvironmentComponents(WorkspaceEntry we) {
-        Collection<FunctionComponent> components = WorkspaceUtils.getAs(we, Circuit.class).getFunctionComponents();
-        return !components.isEmpty() && components.stream().allMatch(CircuitComponent::getIsEnvironment);
+    /**
+     * An output is stuck (never switches) if its functions, with the inputs driven by stuck outputs replaced by
+     * their initial values, keep it at its initial value, e.g. a buffer or an AND gate driven by constant 0.
+     * All outputs are assumed stuck at first, and those that can switch are dropped until none is left to drop.
+     * Starting from all outputs finds loops that hold their values, e.g. a C-element with stuck inputs.
+     */
+    private static boolean hasOnlyEnvironmentOrStuckComponents(WorkspaceEntry we) {
+        Circuit circuit = WorkspaceUtils.getAs(we, Circuit.class);
+        Collection<FunctionComponent> components = circuit.getFunctionComponents();
+        if (components.isEmpty()) {
+            return false;
+        }
+        if (components.stream().allMatch(FunctionComponent::getIsEnvironment)) {
+            return true;
+        }
+        Set<FunctionContact> stuckOutputs = new HashSet<>();
+        for (FunctionComponent component : components) {
+            stuckOutputs.addAll(component.getFunctionOutputs());
+        }
+        try (BddManager bddManager = new JddBddManager()) {
+            boolean changed = true;
+            while (changed) {
+                changed = false;
+                for (FunctionComponent component : components) {
+                    Set<FunctionContact> switchingOutputs = getSwitchingOutputs(circuit, component, stuckOutputs,
+                            bddManager);
+
+                    if (!switchingOutputs.isEmpty() && !component.getIsEnvironment()) {
+                        return false;
+                    }
+                    changed |= stuckOutputs.removeAll(switchingOutputs);
+                }
+            }
+        }
+        return true;
+    }
+
+    private static Set<FunctionContact> getSwitchingOutputs(Circuit circuit, FunctionComponent component,
+            Set<FunctionContact> stuckOutputs, BddManager bddManager) {
+
+        Map<FunctionContact, BooleanFormula> inputValues = getStuckInputValues(circuit, component, stuckOutputs);
+        return component.getFunctionOutputs().stream()
+                .filter(output -> stuckOutputs.contains(output) && !isStuck(output, inputValues, bddManager))
+                .collect(Collectors.toSet());
+    }
+
+    private static Map<FunctionContact, BooleanFormula> getStuckInputValues(Circuit circuit,
+            FunctionComponent component, Set<FunctionContact> stuckOutputs) {
+
+        Map<FunctionContact, BooleanFormula> result = new HashMap<>();
+        for (FunctionContact input : component.getFunctionInputs()) {
+            if ((CircuitUtils.findDriver(circuit, input, false) instanceof FunctionContact driver)
+                    && stuckOutputs.contains(driver)) {
+
+                result.put(input, driver.getInitToOne() ? One.getInstance() : Zero.getInstance());
+            }
+        }
+        return result;
+    }
+
+    /**
+     * The rules follow CircuitUtils.cannotRise and cannotFall, but constants are detected with BDDs, e.g.
+     * a function that reduces to (s + !s) is recognised as constant 1.
+     */
+    private static boolean isStuck(FunctionContact output, Map<FunctionContact, BooleanFormula> inputValues,
+            BddManager bddManager) {
+
+        BooleanFormula setFunction = FormulaUtils.replace(output.getSetFunction(), inputValues, WORKER);
+        BooleanFormula resetFunction = FormulaUtils.replace(output.getResetFunction(), inputValues, WORKER);
+        if (output.getInitToOne()) {
+            return (resetFunction != null) ? bddManager.isEquivalentToConstant0(resetFunction)
+                    : bddManager.isEquivalentToConstant1(setFunction);
+        }
+        return (setFunction != null) ? bddManager.isEquivalentToConstant0(setFunction)
+                : bddManager.isEquivalentToConstant1(resetFunction);
     }
 
     /**
