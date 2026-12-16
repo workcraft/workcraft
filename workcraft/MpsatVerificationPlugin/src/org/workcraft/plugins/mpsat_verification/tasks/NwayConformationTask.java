@@ -90,7 +90,7 @@ public class NwayConformationTask implements Task<VerificationChainOutput> {
             File stgFile = new File(directory, we.getTitle() + STG_FILE_EXTENSION);
             Result<? extends ExportOutput> exportResult = StgUtils.exportStg(processedStg, stgFile, monitor);
             if (!exportResult.isSuccess()) {
-                return new Result<>(exportResult.getOutcome(), payload);
+                return new Result<>(exportResult.getOutcome(), payload.applyExportResult(exportResult));
             }
             extendedExportOutput.add(stgFile, substitutions);
         }
