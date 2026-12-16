@@ -87,8 +87,14 @@ class SelectionToolTests {
     void testGroupingOnly() {
         SelectionTool tool = createTool(true, false);
         VisualModel model = createModel();
+        VisualNode grouped = press(tool, model, KeyEvent.VK_G, GROUP);
 
-        Assertions.assertFalse(isGroup(press(tool, model, KeyEvent.VK_G, GROUP)));
+        Assertions.assertTrue(isGroup(grouped));
+
+        model.select(grouped);
+        VisualNode ungrouped = press(tool, model, KeyEvent.VK_G, UNGROUP);
+
+        Assertions.assertFalse(isGroup(ungrouped));
         Assertions.assertFalse(press(tool, model, KeyEvent.VK_G, PAGE) instanceof VisualPage);
     }
 
@@ -97,7 +103,7 @@ class SelectionToolTests {
         SelectionTool tool = createTool(false, true);
         VisualModel model = createModel();
 
-        Assertions.assertTrue(isGroup(press(tool, model, KeyEvent.VK_G, GROUP)));
+        Assertions.assertFalse(isGroup(press(tool, model, KeyEvent.VK_G, GROUP)));
 
         VisualNode page = press(tool, model, KeyEvent.VK_G, PAGE);
 
