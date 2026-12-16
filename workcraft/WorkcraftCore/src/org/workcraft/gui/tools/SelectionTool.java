@@ -529,15 +529,20 @@ public class SelectionTool extends AbstractGraphEditorTool {
             }
         }
 
-        if (enablePaging && e.isMenuKeyDown()) {
-            if (e.getKeyCode() == KeyEvent.VK_G) {
-                if (e.isShiftKeyDown()) {
+        if (e.isMenuKeyDown() && (e.getKeyCode() == KeyEvent.VK_G)) {
+            // Same conditions as for the toolbar buttons
+            if (e.isShiftKeyDown()) {
+                if (enableGrouping || enablePaging) {
                     ungroupSelection(editor);
-                } else if (e.isAltKeyDown()) {
-                    pageSelection(editor);
-                } else {
-                    groupSelection(editor);
+                    return true;
                 }
+            } else if (e.isAltKeyDown()) {
+                if (enablePaging) {
+                    pageSelection(editor);
+                    return true;
+                }
+            } else if (enableGrouping) {
+                groupSelection(editor);
                 return true;
             }
         }
