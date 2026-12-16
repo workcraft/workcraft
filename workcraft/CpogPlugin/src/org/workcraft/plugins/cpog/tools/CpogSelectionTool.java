@@ -2,12 +2,12 @@ package org.workcraft.plugins.cpog.tools;
 
 import org.workcraft.dom.Container;
 import org.workcraft.dom.Node;
-import org.workcraft.dom.math.PageNode;
 import org.workcraft.dom.visual.*;
 import org.workcraft.dom.visual.connections.VisualConnection;
 import org.workcraft.exceptions.InvalidConnectionException;
 import org.workcraft.formula.BooleanFormula;
 import org.workcraft.formula.visitors.StringGenerator;
+import org.workcraft.gui.events.GraphEditorKeyEvent;
 import org.workcraft.gui.events.GraphEditorMouseEvent;
 import org.workcraft.gui.tools.GraphEditor;
 import org.workcraft.gui.tools.SelectionTool;
@@ -23,6 +23,7 @@ import org.workcraft.plugins.cpog.formula.jj.CpogFormulaParser;
 import org.workcraft.plugins.cpog.formula.jj.ParseException;
 import org.workcraft.plugins.cpog.formula.jj.TokenMgrError;
 import org.workcraft.plugins.cpog.observers.CpogHangingConnectionRemover;
+import org.workcraft.utils.DesktopApi;
 import org.workcraft.utils.DialogUtils;
 import org.workcraft.utils.GuiUtils;
 import org.workcraft.utils.WorkspaceUtils;
@@ -31,6 +32,7 @@ import org.workcraft.workspace.WorkspaceEntry;
 import javax.swing.*;
 import javax.swing.text.BadLocationException;
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.io.File;
@@ -42,7 +44,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public class CpogSelectionTool extends SelectionTool {
 
     private static final String GROUP_ICON = "images/selection-page.svg";
-    private static final String GROUP_HINT = "Combine selection as a scenario (Alt-G)";
+    private static final String GROUP_HINT = "Combine selection as a scenario ("
+            + DesktopApi.getMenuKeyName() + "+Alt-G)";
 
     private static final double minRadius = 2.0;
     private static final double expandRadius = 2.0;
@@ -65,6 +68,11 @@ public class CpogSelectionTool extends SelectionTool {
     private GraphEditor editor;
     private int scenarioNo = 0;
     private JPanel panel;
+
+    public CpogSelectionTool() {
+        // Scenario pages replace Core pages and are created in the root only
+        super(true, false, true, true);
+    }
 
     private final class CpogGraphFunc implements GraphFunc<String, CpogFormula> {
         private final VisualCpog visualCpog;
@@ -163,6 +171,23 @@ public class CpogSelectionTool extends SelectionTool {
     }
 
     @Override
+    public void updateControlsToolbar(JToolBar toolbar, final GraphEditor editor) {
+        super.updateControlsToolbar(toolbar, editor);
+        JButton scenarioButton = GuiUtils.createIconButton(GROUP_ICON, GROUP_HINT, event -> groupPageAction(editor));
+        // Right after the Group button, which Core adds first
+        toolbar.add(scenarioButton, 1);
+    }
+
+    @Override
+    public boolean keyPressed(GraphEditorKeyEvent e) {
+        if (e.isMenuKeyDown() && e.isAltKeyDown() && !e.isShiftKeyDown() && (e.getKeyCode() == KeyEvent.VK_G)) {
+            groupPageAction(e.getEditor());
+            return true;
+        }
+        return super.keyPressed(e);
+    }
+
+    @Override
     public JPanel getControlsPanel(final GraphEditor editor) {
         if (panel != null) {
             return panel;
@@ -189,13 +214,6 @@ public class CpogSelectionTool extends SelectionTool {
         panel.setLayout(new BorderLayout());
         panel.add(expressionScroll, BorderLayout.CENTER);
         panel.add(buttonPanel, BorderLayout.SOUTH);
-
-        JButton groupPageButton = GuiUtils.createIconButton(GROUP_ICON, GROUP_HINT, event -> groupPageAction(editor));
-
-        JPanel groupPanel = getGroupPanel();
-        if (groupPanel != null) {
-            groupPanel.add(groupPageButton, 1);
-        }
 
         final VisualCpog visualCpog = (VisualCpog) editor.getWorkspaceEntry().getModelEntry().getVisualModel();
         new RenderTypeChangedHandler().attach(visualCpog.getRoot());
@@ -247,27 +265,13 @@ public class CpogSelectionTool extends SelectionTool {
 
     private void groupPageAction(final GraphEditor editor) {
         VisualCpog visualCpog = (VisualCpog) editor.getWorkspaceEntry().getModelEntry().getVisualModel();
-        visualCpog.groupScenarioPageSelection("scenario" + scenarioNo);
+        if (!visualCpog.getSelection().isEmpty()) {
+            beforeSelectionModification(editor);
+            visualCpog.groupScenarioPageSelection("scenario" + scenarioNo);
+            afterSelectionModification(editor);
+        }
         scenarioNo++;
         editor.requestFocus();
-    }
-
-    private JPanel getGroupPanel() {
-        JPanel groupPanel = null;
-        for (Component component1 : panel.getComponents()) {
-            if (!(component1 instanceof JPanel panel1)) continue;
-            for (Component component2 : panel1.getComponents()) {
-                if (!(component2 instanceof JPanel panel2)) continue;
-                Component[] c = panel2.getComponents();
-                for (Component value : c) {
-                    if (!(value instanceof JButton button)) continue;
-                    if ((button.getToolTipText() != null) && button.getToolTipText().startsWith("Group selection (")) {
-                        groupPanel = panel2;
-                    }
-                }
-            }
-        }
-        return groupPanel;
     }
 
     public HashMap<String, VisualVertex> insertExpression(String text, final VisualCpog visualCpog,
@@ -432,10 +436,7 @@ public class CpogSelectionTool extends SelectionTool {
             }
         }
 
-        PageNode pageNode = new PageNode();
-        visualCpog.getMathModel().add(pageNode);
-        VisualScenarioPage page = new VisualScenarioPage(pageNode);
-        visualCpog.getCurrentLevel().add(page);
+        VisualScenarioPage page = visualCpog.createVisualScenarioPage();
         includeArcsInPage(visualCpog);
 
         Container container = visualCpog.getCurrentLevel();
@@ -769,6 +770,7 @@ public class CpogSelectionTool extends SelectionTool {
     }
 
     public void insertEventLog(VisualCpog visualCpog, int i, String[] events, double yPos) {
+        visualCpog.setCurrentLevel(visualCpog.getRoot());
         final LinkedHashMap<String, VisualVertex> vertexMap = new LinkedHashMap<>();
         VisualVertex vertex1;
         VisualVertex vertex2;
@@ -811,10 +813,7 @@ public class CpogSelectionTool extends SelectionTool {
         xPos *= 2.5;
         xPos = 0 - xPos / 2;
 
-        PageNode pageNode = new PageNode();
-        visualCpog.getMathModel().add(pageNode);
-        VisualScenarioPage page = new VisualScenarioPage(pageNode);
-        visualCpog.getCurrentLevel().add(page);
+        VisualScenarioPage page = visualCpog.createVisualScenarioPage();
         page.setLabel("t" + i);
 
         Container container = visualCpog.getCurrentLevel();
