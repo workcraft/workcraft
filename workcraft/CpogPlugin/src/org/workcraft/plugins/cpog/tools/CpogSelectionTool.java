@@ -2,7 +2,6 @@ package org.workcraft.plugins.cpog.tools;
 
 import org.workcraft.dom.Container;
 import org.workcraft.dom.Node;
-import org.workcraft.dom.math.PageNode;
 import org.workcraft.dom.visual.*;
 import org.workcraft.dom.visual.connections.VisualConnection;
 import org.workcraft.exceptions.InvalidConnectionException;
@@ -432,10 +431,7 @@ public class CpogSelectionTool extends SelectionTool {
             }
         }
 
-        PageNode pageNode = new PageNode();
-        visualCpog.getMathModel().add(pageNode);
-        VisualScenarioPage page = new VisualScenarioPage(pageNode);
-        visualCpog.getCurrentLevel().add(page);
+        VisualScenarioPage page = visualCpog.createVisualScenarioPage();
         includeArcsInPage(visualCpog);
 
         Container container = visualCpog.getCurrentLevel();
@@ -769,6 +765,7 @@ public class CpogSelectionTool extends SelectionTool {
     }
 
     public void insertEventLog(VisualCpog visualCpog, int i, String[] events, double yPos) {
+        visualCpog.setCurrentLevel(visualCpog.getRoot());
         final LinkedHashMap<String, VisualVertex> vertexMap = new LinkedHashMap<>();
         VisualVertex vertex1;
         VisualVertex vertex2;
@@ -811,10 +808,7 @@ public class CpogSelectionTool extends SelectionTool {
         xPos *= 2.5;
         xPos = 0 - xPos / 2;
 
-        PageNode pageNode = new PageNode();
-        visualCpog.getMathModel().add(pageNode);
-        VisualScenarioPage page = new VisualScenarioPage(pageNode);
-        visualCpog.getCurrentLevel().add(page);
+        VisualScenarioPage page = visualCpog.createVisualScenarioPage();
         page.setLabel("t" + i);
 
         Container container = visualCpog.getCurrentLevel();

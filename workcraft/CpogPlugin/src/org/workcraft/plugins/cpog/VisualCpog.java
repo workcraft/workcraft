@@ -4,6 +4,7 @@ import org.workcraft.annotations.DisplayName;
 import org.workcraft.dom.Container;
 import org.workcraft.dom.Model;
 import org.workcraft.dom.generators.DefaultNodeGenerator;
+import org.workcraft.dom.hierarchy.NamespaceHelper;
 import org.workcraft.dom.math.MathConnection;
 import org.workcraft.dom.math.PageNode;
 import org.workcraft.dom.visual.*;
@@ -155,11 +156,8 @@ public class VisualCpog extends AbstractVisualModel {
 
     public VisualVertex createVisualVertex(Container container) {
         Vertex mathVertex = new Vertex();
-        getMathModel().add(mathVertex);
-
-        VisualVertex vertex = new VisualVertex(mathVertex);
-        container.add(vertex);
-        return vertex;
+        NamespaceHelper.getMathContainer(this, container).add(mathVertex);
+        return createVisualComponent(mathVertex, VisualVertex.class, container);
     }
 
     public VisualVariable createVisualVariable() {
@@ -187,21 +185,28 @@ public class VisualCpog extends AbstractVisualModel {
         }
     }
 
+    // Scenarios are pages in the root only
+    public VisualScenarioPage createVisualScenarioPage() {
+        VisualScenarioPage page = new VisualScenarioPage(new PageNode());
+        getRoot().add(page);
+        getMathModel().add(page.getReferencedComponent());
+        return page;
+    }
+
     public VisualScenarioPage groupScenarioPageSelection(String graphName) {
         VisualScenarioPage scenario = null;
-        PageNode pageNode = new PageNode();
         Collection<VisualNode> nodes = SelectionHelper.getGroupableCurrentLevelSelection(this);
-        if (!nodes.isEmpty()) {
-            scenario = new VisualScenarioPage(pageNode);
+        if ((getCurrentLevel() == getRoot()) && !nodes.isEmpty()) {
+            scenario = createVisualScenarioPage();
             if (graphName != null) {
                 scenario.setLabel(graphName);
             }
-            getCurrentLevel().add(scenario);
-            getCurrentLevel().reparent(nodes, scenario);
-            Point2D centre = TransformHelper.getSnappedCentre(nodes);
-            VisualModelTransformer.translateNodes(nodes, -centre.getX(), -centre.getY());
-            scenario.setPosition(centre);
-            select(scenario);
+            if (reparent(scenario, this, getRoot(), nodes)) {
+                Point2D centre = TransformHelper.getSnappedCentre(nodes);
+                VisualModelTransformer.translateNodes(nodes, -centre.getX(), -centre.getY());
+                scenario.setPosition(centre);
+                select(scenario);
+            }
         }
         return scenario;
     }
