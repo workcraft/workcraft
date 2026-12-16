@@ -35,6 +35,7 @@ import org.workcraft.gui.properties.SettingsEditorDialog;
 import org.workcraft.gui.tabs.*;
 import org.workcraft.gui.tasks.TaskFailureNotifier;
 import org.workcraft.gui.tools.GraphEditor;
+import org.workcraft.gui.tools.GraphEditorTool;
 import org.workcraft.gui.workspace.Path;
 import org.workcraft.interop.Exporter;
 import org.workcraft.interop.Format;
@@ -440,8 +441,7 @@ public class MainWindow extends JFrame {
                 DockingManager.registerDockable(documentPlaceholder);
                 DockingManager.dock(documentPlaceholder, editorPanelDockable, DockingConstants.CENTER_REGION);
                 setWorkActionsEnabledness(false);
-                modelToolbar.removeAll();
-                controlToolbar.removeAll();
+                updateToolbars(null, null);
                 propertyEditorPanel.clear();
                 toolControlsPanel.setContent(null);
                 displayUtilityPanelDockable(propertyEditorDockable);
@@ -1560,12 +1560,26 @@ public class MainWindow extends JFrame {
         return toolControlsPanel;
     }
 
-    public JToolBar getModelToolbar() {
-        return modelToolbar;
-    }
-
-    public JToolBar getControlToolbar() {
-        return controlToolbar;
+    /**
+     * Fills the model and tool controls toolbars for the editor's toolbox and its selected tool, or empties them
+     * if the toolbox is null. The only place where the toolbars change while shown.
+     */
+    public void updateToolbars(Toolbox toolbox, GraphEditor editor) {
+        modelToolbar.removeAll();
+        controlToolbar.removeAll();
+        if (toolbox != null) {
+            toolbox.setToolsForModel(modelToolbar);
+            GraphEditorTool selectedTool = toolbox.getSelectedTool();
+            if (selectedTool != null) {
+                selectedTool.updateControlsToolbar(controlToolbar, editor);
+            }
+        }
+        // Swing does not lay out or repaint a shown container when its children change: without this the removed
+        // buttons stay painted and the new ones get no mouse events until something else triggers a layout
+        for (JToolBar toolbar : new JToolBar[] {modelToolbar, controlToolbar}) {
+            toolbar.revalidate();
+            toolbar.repaint();
+        }
     }
 
     public WorkspacePanel getWorkspacePanel() {

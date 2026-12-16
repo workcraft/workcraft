@@ -365,23 +365,14 @@ public class GraphEditorPanel extends JPanel implements StateObserver, GraphEdit
         final Framework framework = Framework.getInstance();
         final MainWindow mainWindow = framework.getMainWindow();
 
-        JToolBar modelToolbar = mainWindow.getModelToolbar();
-        modelToolbar.removeAll();
-        if (toolbox != null) {
-            toolbox.setToolsForModel(modelToolbar);
-
-            GraphEditorTool selectedTool = toolbox.getSelectedTool();
-            if (selectedTool != null) {
-                JToolBar controlToolbar = mainWindow.getControlToolbar();
-                controlToolbar.removeAll();
-                selectedTool.updateControlsToolbar(controlToolbar, this);
-
-                JPanel panel = selectedTool.getControlsPanel(this);
-                ToolControlsPanel controlWindow = mainWindow.getToolControlsPanel();
-                controlWindow.setContent(panel);
-                String toolLabel = selectedTool.getLabel();
-                mainWindow.setToolControlsTitle(MainWindow.TITLE_TOOL_CONTROLS + getTitleSuffix(toolLabel));
-            }
+        mainWindow.updateToolbars(toolbox, this);
+        GraphEditorTool selectedTool = (toolbox == null) ? null : toolbox.getSelectedTool();
+        if (selectedTool != null) {
+            JPanel panel = selectedTool.getControlsPanel(this);
+            ToolControlsPanel controlWindow = mainWindow.getToolControlsPanel();
+            controlWindow.setContent(panel);
+            String toolLabel = selectedTool.getLabel();
+            mainWindow.setToolControlsTitle(MainWindow.TITLE_TOOL_CONTROLS + getTitleSuffix(toolLabel));
         }
     }
 
