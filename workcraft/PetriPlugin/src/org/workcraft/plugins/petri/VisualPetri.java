@@ -51,25 +51,15 @@ public class VisualPetri extends AbstractVisualModel {
     }
 
     public VisualPlace createPlace(String mathName, Container container) {
-        if (container == null) {
-            container = getRoot();
-        }
         Container mathContainer = NamespaceHelper.getMathContainer(this, container);
         Place place = getMathModel().createPlace(mathName, mathContainer);
-        VisualPlace visualPlace = new VisualPlace(place);
-        container.add(visualPlace);
-        return visualPlace;
+        return createVisualComponent(place, VisualPlace.class, container);
     }
 
     public VisualTransition createTransition(String mathName, Container container) {
-        if (container == null) {
-            container = getRoot();
-        }
         Container mathContainer = NamespaceHelper.getMathContainer(this, container);
         Transition transition = getMathModel().createTransition(mathName, mathContainer);
-        VisualTransition visualTransition = new VisualTransition(transition);
-        add(visualTransition);
-        return visualTransition;
+        return createVisualComponent(transition, VisualTransition.class, container);
     }
 
     @Override
