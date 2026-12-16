@@ -17,7 +17,9 @@ public class FirstStateSupervisor extends HierarchySupervisor {
             Collection<VisualState> existingStates = Hierarchy.getChildrenOfType(getRoot(), VisualState.class);
             if (existingStates.isEmpty()) {
                 Collection<VisualState> newStates = Hierarchy.filterNodesByType(e.getAffectedNodes(), VisualState.class);
-                if (!newStates.isEmpty()) {
+                // Pasted states may bring their own initial state
+                boolean hasInitial = newStates.stream().anyMatch(s -> s.getReferencedComponent().isInitial());
+                if (!newStates.isEmpty() && !hasInitial) {
                     VisualState state = newStates.iterator().next();
                     state.getReferencedComponent().setInitial(true);
                 }

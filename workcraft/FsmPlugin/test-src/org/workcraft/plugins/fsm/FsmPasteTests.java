@@ -67,4 +67,12 @@ class FsmPasteTests {
         Assertions.assertEquals(List.of("s0"), getInitialStateNames(we));
     }
 
+    @Test
+    void testPasteIntoEmptyWorkKeepsInitialState() {
+        copy(createSourceWork(), "s0", "s1");
+        WorkspaceEntry we = FsmTestUtils.createWork(new VisualFsm(new Fsm()), "target");
+        we.paste();
+        Assertions.assertEquals(List.of("s1"), getInitialStateNames(we));
+    }
+
 }

@@ -36,9 +36,9 @@ public class InitialStateSupervisor extends StateSupervisor {
             }
         } else if (e instanceof NodesAddingEvent) {
             for (Node node : e.getAffectedNodes()) {
-                if (node instanceof State) {
-                    // Make pasted states non-initial
-                    ((State) node).setInitialQuiet(false);
+                if ((node instanceof State state) && state.isInitial() && (fsm.getInitialState() != null)) {
+                    // Make pasted states non-initial, unless pasted into a model without initial state
+                    state.setInitialQuiet(false);
                 }
             }
         }
