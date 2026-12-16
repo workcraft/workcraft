@@ -204,7 +204,7 @@ public class RefinementTask implements Task<VerificationChainOutput> {
         File specificationStgFile = new File(directory, SPECIFICATION_STG_FILE_NAME);
         Result<? extends ExportOutput> specificationExportResult = StgUtils.exportStg(specificationStg, specificationStgFile, monitor);
         if (!specificationExportResult.isSuccess()) {
-            return new Result<>(specificationExportResult.getOutcome(), payload);
+            return new Result<>(specificationExportResult.getOutcome(), payload.applyExportResult(specificationExportResult));
         }
 
         // Export implementation STG (convert internal signals to dummies and keep track of renaming)
@@ -214,7 +214,7 @@ public class RefinementTask implements Task<VerificationChainOutput> {
         File implementationStgFile = new File(directory, IMPLEMENTATION_STG_FILE_NAME);
         Result<? extends ExportOutput> implementationExportResult = StgUtils.exportStg(implementationStg, implementationStgFile, monitor);
         if (!implementationExportResult.isSuccess()) {
-            return new Result<>(implementationExportResult.getOutcome(), payload);
+            return new Result<>(implementationExportResult.getOutcome(), payload.applyExportResult(implementationExportResult));
         }
 
         ExtendedExportOutput extendedExportOutput = new ExtendedExportOutput();
@@ -284,9 +284,13 @@ public class RefinementTask implements Task<VerificationChainOutput> {
 
         File shadowCompositionStgFile = new File(directory, COMPOSITION_SHADOW_STG_FILE_NAME);
         Result<? extends ExportOutput> exportResult = StgUtils.exportStg(compositionStg, shadowCompositionStgFile, monitor);
+        if (!exportResult.isSuccess()) {
+            return new Result<>(exportResult.getOutcome(), payload.applyExportResult(exportResult));
+        }
+
         CompositionExportOutput compositionExportOutput = new CompositionExportOutput(shadowCompositionStgFile, compositionData);
 
-        return new Result<>(exportResult.getOutcome(), payload
+        return Result.success(payload
                 .applyExportResult(Result.success(compositionExportOutput))
                 .applyVerificationParameters(verificationParameters));
     }

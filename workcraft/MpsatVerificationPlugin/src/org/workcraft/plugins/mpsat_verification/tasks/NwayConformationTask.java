@@ -90,7 +90,7 @@ public class NwayConformationTask implements Task<VerificationChainOutput> {
             File stgFile = new File(directory, we.getTitle() + STG_FILE_EXTENSION);
             Result<? extends ExportOutput> exportResult = StgUtils.exportStg(processedStg, stgFile, monitor);
             if (!exportResult.isSuccess()) {
-                return new Result<>(exportResult.getOutcome(), payload);
+                return new Result<>(exportResult.getOutcome(), payload.applyExportResult(exportResult));
             }
             extendedExportOutput.add(stgFile, substitutions);
         }
@@ -179,9 +179,13 @@ public class NwayConformationTask implements Task<VerificationChainOutput> {
 
         File shadowCompositionStgFile = new File(directory, COMPOSITION_SHADOW_STG_FILE_NAME);
         Result<? extends ExportOutput> exportResult = StgUtils.exportStg(compositionStg, shadowCompositionStgFile, monitor);
+        if (!exportResult.isSuccess()) {
+            return new Result<>(exportResult.getOutcome(), payload.applyExportResult(exportResult));
+        }
+
         CompositionExportOutput compositionExportOutput = new CompositionExportOutput(shadowCompositionStgFile, compositionData);
 
-        return new Result<>(exportResult.getOutcome(), payload
+        return Result.success(payload
                 .applyExportResult(Result.success(compositionExportOutput))
                 .applyVerificationParameters(verificationParameters));
     }

@@ -115,7 +115,7 @@ public class ConformationTask implements Task<VerificationChainOutput> {
         File envStgFile = new File(directory, ENV_STG_FILE_NAME);
         Result<? extends ExportOutput> envExportResult = StgUtils.exportStg(envStg, envStgFile, monitor);
         if (!envExportResult.isSuccess()) {
-            return new Result<>(envExportResult.getOutcome(), payload);
+            return new Result<>(envExportResult.getOutcome(), payload.applyExportResult(envExportResult));
         }
 
         // Export device STG (convert internal signals to dummies and keep track of renaming)
@@ -123,7 +123,7 @@ public class ConformationTask implements Task<VerificationChainOutput> {
         File devStgFile = new File(directory, DEV_STG_FILE_NAME);
         Result<? extends ExportOutput> devExportResult = StgUtils.exportStg(devStg, devStgFile, monitor);
         if (!devExportResult.isSuccess()) {
-            return new Result<>(devExportResult.getOutcome(), payload);
+            return new Result<>(devExportResult.getOutcome(), payload.applyExportResult(devExportResult));
         }
 
         ExtendedExportOutput extendedExportOutput = new ExtendedExportOutput();
@@ -205,9 +205,13 @@ public class ConformationTask implements Task<VerificationChainOutput> {
 
         File modSysStgFile = new File(directory, MOD_SYS_STG_FILE_NAME);
         Result<? extends ExportOutput> exportResult = StgUtils.exportStg(sysStg, modSysStgFile, monitor);
+        if (!exportResult.isSuccess()) {
+            return new Result<>(exportResult.getOutcome(), payload.applyExportResult(exportResult));
+        }
+
         CompositionExportOutput sysExportOutput = new CompositionExportOutput(modSysStgFile, compositionData);
 
-        return new Result<>(exportResult.getOutcome(), payload
+        return Result.success(payload
                 .applyExportResult(Result.success(sysExportOutput))
                 .applyVerificationParameters(verificationParameters));
     }

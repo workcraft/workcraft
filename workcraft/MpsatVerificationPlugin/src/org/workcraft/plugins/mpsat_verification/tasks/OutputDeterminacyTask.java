@@ -147,13 +147,13 @@ public class OutputDeterminacyTask implements Task<VerificationChainOutput> {
         File devStgFile = new File(directory, DEV_STG_FILE_NAME);
         Result<? extends ExportOutput> devExportResult = StgUtils.exportStg(stg, devStgFile, monitor);
         if (!devExportResult.isSuccess()) {
-            return new Result<>(devExportResult.getOutcome(), payload);
+            return new Result<>(devExportResult.getOutcome(), payload.applyExportResult(devExportResult));
         }
 
         File envStgFile = new File(directory, ENV_STG_FILE_NAME);
         Result<? extends ExportOutput> envExportResult = StgUtils.exportStg(stg, envStgFile, monitor);
         if (!envExportResult.isSuccess()) {
-            return new Result<>(envExportResult.getOutcome(), payload);
+            return new Result<>(envExportResult.getOutcome(), payload.applyExportResult(envExportResult));
         }
 
         return Result.success(payload.applyExportResult(devExportResult));
@@ -203,9 +203,13 @@ public class OutputDeterminacyTask implements Task<VerificationChainOutput> {
 
         File modSysStgFile = new File(directory, MOD_SYS_STG_FILE_NAME);
         Result<? extends ExportOutput> exportResult = StgUtils.exportStg(sysStg, modSysStgFile, monitor);
+        if (!exportResult.isSuccess()) {
+            return new Result<>(exportResult.getOutcome(), payload.applyExportResult(exportResult));
+        }
+
         CompositionExportOutput sysExportOutput = new CompositionExportOutput(modSysStgFile, compositionData);
 
-        return new Result<>(exportResult.getOutcome(), payload
+        return Result.success(payload
                 .applyExportResult(Result.success(sysExportOutput))
                 .applyVerificationParameters(verificationParameters));
     }
