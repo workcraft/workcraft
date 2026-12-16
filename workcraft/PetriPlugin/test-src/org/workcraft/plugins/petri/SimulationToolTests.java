@@ -5,7 +5,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.workcraft.Framework;
 import org.workcraft.dom.Container;
-import org.workcraft.dom.hierarchy.NamespaceHelper;
 import org.workcraft.dom.visual.VisualGroup;
 import org.workcraft.dom.visual.VisualPage;
 import org.workcraft.exceptions.InvalidConnectionException;
@@ -25,10 +24,7 @@ class SimulationToolTests {
 
         VisualPlace place = petri.createPlace(null, container);
         place.getReferencedComponent().setTokens(tokens);
-        // VisualPetri.createTransition adds the visual node to the root, so add it to the container here
-        Container mathContainer = NamespaceHelper.getMathContainer(petri, container);
-        VisualTransition transition = new VisualTransition(petri.getMathModel().createTransition(null, mathContainer));
-        container.add(transition);
+        VisualTransition transition = petri.createTransition(null, container);
         petri.connect(place, transition);
     }
 
