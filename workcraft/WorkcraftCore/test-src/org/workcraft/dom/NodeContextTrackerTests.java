@@ -206,4 +206,37 @@ class NodeContextTrackerTests {
         Assertions.assertTrue(nct.getPostset(n4).isEmpty());
     }
 
+    @Test
+    void testRemoveParallelConnection() {
+        MathGroup group = new MathGroup();
+        NodeContextTracker<MockNode, MathConnection> nct = new NodeContextTracker<>();
+        nct.attach(group);
+        MockNode n1 = new MockNode();
+        MockNode n2 = new MockNode();
+        group.add(n1);
+        group.add(n2);
+        MathConnection con1 = new MathConnection(n1, n2);
+        MathConnection con2 = new MathConnection(n1, n2);
+        group.add(con1);
+        group.add(con2);
+
+        // The remaining connection keeps the nodes linked
+        group.remove(con1);
+        Assertions.assertEquals(Set.of(con2), nct.getConnections(n1));
+        Assertions.assertEquals(Set.of(n2), nct.getPostset(n1));
+        Assertions.assertEquals(Set.of(n1), nct.getPreset(n2));
+
+        group.remove(con2);
+        Assertions.assertTrue(nct.getPostset(n1).isEmpty());
+        Assertions.assertTrue(nct.getPreset(n2).isEmpty());
+
+        // A connection removed after its first node
+        MathConnection con3 = new MathConnection(n1, n2);
+        group.add(con3);
+        group.remove(n1);
+        group.remove(con3);
+        Assertions.assertTrue(nct.getPreset(n2).isEmpty());
+        Assertions.assertTrue(nct.getConnections(n2).isEmpty());
+    }
+
 }
