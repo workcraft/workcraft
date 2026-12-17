@@ -9,15 +9,19 @@ import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.exceptions.SerialisationException;
 import org.workcraft.plugins.circuit.commands.SquashComponentTransformationCommand;
 import org.workcraft.plugins.circuit.interop.VerilogFormat;
+import org.workcraft.plugins.circuit.interop.VerilogImporter;
 import org.workcraft.utils.BackendUtils;
 import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.PackageUtils;
 import org.workcraft.utils.WorkspaceUtils;
 import org.workcraft.workspace.WorkspaceEntry;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -123,6 +127,20 @@ class ImportExportTests {
         String workName = PackageUtils.getPackagePath(getClass(), "redundant_inout-pruned.circuit.work");
         String verilogName = PackageUtils.getPackagePath(getClass(), "redundant_inout.circuit.v");
         testImportExport(workName, verilogName);
+    }
+
+    @Test
+    void testTooManyPositionalConnectionsImport() {
+        String verilog = """
+                module top (a, b, y);
+                    input a, b;
+                    output y;
+                    INV inst (y, a, b);
+                endmodule
+                """;
+
+        InputStream is = new ByteArrayInputStream(verilog.getBytes(StandardCharsets.UTF_8));
+        Assertions.assertThrows(DeserialisationException.class, () -> new VerilogImporter().deserialise(is, null));
     }
 
     private void testImportExport(String workName, String verilogName) throws DeserialisationException {

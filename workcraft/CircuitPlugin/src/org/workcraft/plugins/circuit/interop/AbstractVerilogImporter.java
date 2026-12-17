@@ -805,7 +805,8 @@ public abstract class AbstractVerilogImporter implements Importer {
     }
 
     private FunctionComponent createLibraryGate(Circuit circuit, VerilogInstance verilogInstance,
-            HashMap<String, Net> signalToNetMap, Gate gate, SubstitutionRule substitutionRule) {
+            HashMap<String, Net> signalToNetMap, Gate gate, SubstitutionRule substitutionRule)
+            throws DeserialisationException {
 
         String msg = "Processing instance '" + verilogInstance.name + "' in module '" + circuit.getTitle() + "': ";
         FunctionComponent component = GenlibUtils.instantiateGate(gate, verilogInstance.name, circuit);
@@ -825,6 +826,10 @@ public abstract class AbstractVerilogImporter implements Importer {
             String pinName = gate.isPrimitive() ? VerilogUtils.getPrimitiveGatePinName(index)
                     : SubstitutionUtils.getContactSubstitutionName(verilogConnection.name, substitutionRule, msg);
 
+            if ((pinName == null) && (index >= orderedContacts.size())) {
+                throw new DeserialisationException(msg + "no pin in position " + index
+                        + " of module '" + verilogInstance.moduleName + "'");
+            }
             Node node = pinName == null ? orderedContacts.get(index) : circuit.getNodeByReference(component, pinName);
             if (node instanceof FunctionContact contact) {
                 if (contact.isInput()) {
