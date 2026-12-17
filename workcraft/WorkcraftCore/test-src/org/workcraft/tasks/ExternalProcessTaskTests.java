@@ -77,6 +77,20 @@ class ExternalProcessTaskTests {
         waitForExit(processes);
     }
 
+    @Test
+    void killRunningProcessesTest() throws Exception {
+        ExternalProcessTask task = new ExternalProcessTask(ToolStub.getCommand("spawn"), null);
+        CancellableMonitor monitor = new CancellableMonitor();
+        CompletableFuture<Result<? extends ExternalProcessOutput>> future = CompletableFuture.supplyAsync(
+                () -> task.run(monitor));
+
+        List<ProcessHandle> processes = monitor.waitForProcesses(2);
+        ExternalProcessTask.killRunningProcesses();
+        // The child shares the tool's output, so the task finishes only once both are killed
+        future.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        processes.forEach(process -> Assertions.assertFalse(process.isAlive()));
+    }
+
     private static void waitForExit(List<ProcessHandle> processes) {
         Assertions.assertTimeoutPreemptively(TIMEOUT, () -> {
             for (ProcessHandle process : processes) {

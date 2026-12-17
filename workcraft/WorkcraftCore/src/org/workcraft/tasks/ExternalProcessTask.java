@@ -9,8 +9,23 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class ExternalProcessTask implements Task<ExternalProcessOutput>, ExternalProcessListener {
+
+    private static final long KILL_TIMEOUT_MS = 2000;
+
+    // Exit does not stop child processes, so tools still running then would outlive Workcraft
+    private static final Set<ExternalProcess> RUNNING_PROCESSES = ConcurrentHashMap.newKeySet();
+
+    static {
+        try {
+            Runtime.getRuntime().addShutdownHook(new Thread(ExternalProcessTask::killRunningProcesses));
+        } catch (IllegalStateException ignored) {
+            // Loaded during shutdown: nothing can be registered any more
+        }
+    }
 
     private final List<String> args;
     private final File directory;
@@ -52,6 +67,7 @@ public class ExternalProcessTask implements Task<ExternalProcessOutput>, Externa
             LogUtils.logError(e.getMessage());
             return Result.exception(e);
         }
+        RUNNING_PROCESSES.add(process);
 
         while (true) {
             if (monitor.isCancelRequested() && process.isRunning()) {
@@ -69,6 +85,7 @@ public class ExternalProcessTask implements Task<ExternalProcessOutput>, Externa
                 break;
             }
         }
+        RUNNING_PROCESSES.remove(process);
 
         if (userCancelled) {
             return Result.cancel();
@@ -78,6 +95,21 @@ public class ExternalProcessTask implements Task<ExternalProcessOutput>, Externa
                 returnCode, stdoutAccum.getData(), stderrAccum.getData());
 
         return Result.success(output);
+    }
+
+    /**
+     * Kill the tools of all running tasks with the processes they started, and wait for them to exit,
+     * so that their temporary files can be deleted.
+     */
+    public static void killRunningProcesses() {
+        long deadline = System.currentTimeMillis() + KILL_TIMEOUT_MS;
+        try {
+            for (ExternalProcess process : RUNNING_PROCESSES) {
+                process.killTree(deadline);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override

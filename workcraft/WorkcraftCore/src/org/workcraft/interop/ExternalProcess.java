@@ -8,9 +8,13 @@ import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
 import java.nio.channels.WritableByteChannel;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public class ExternalProcess {
 
@@ -155,6 +159,27 @@ public class ExternalProcess {
     public void cancel() {
         if (isRunning()) {
             process.destroyForcibly();
+        }
+    }
+
+    /**
+     * Kill the started process and the processes it started, then wait for them to exit until the deadline
+     * (in {@link System#currentTimeMillis()} terms), so that they release their files.
+     */
+    public void killTree(long deadline) throws InterruptedException {
+        // Collect the descendants first: once the process is killed they are no longer linked to it
+        List<ProcessHandle> handles = new ArrayList<>(process.descendants().toList());
+        handles.add(process.toHandle());
+        handles.forEach(ProcessHandle::destroyForcibly);
+        for (ProcessHandle handle : handles) {
+            long timeout = deadline - System.currentTimeMillis();
+            if (timeout > 0) {
+                try {
+                    handle.onExit().get(timeout, TimeUnit.MILLISECONDS);
+                } catch (ExecutionException | TimeoutException ignored) {
+                    // Still running: nothing more can be done
+                }
+            }
         }
     }
 
