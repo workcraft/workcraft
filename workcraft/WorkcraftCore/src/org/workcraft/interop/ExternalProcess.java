@@ -8,9 +8,13 @@ import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
 import java.nio.channels.WritableByteChannel;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public class ExternalProcess {
 
@@ -152,10 +156,39 @@ public class ExternalProcess {
         waiterTread.start();
     }
 
+    /**
+     * Kill the process with the processes it started: those sharing its output would otherwise keep it from
+     * finishing.
+     */
     public void cancel() {
         if (isRunning()) {
-            process.destroyForcibly();
+            destroyProcessTree();
         }
+    }
+
+    /**
+     * Kill the started process with the processes it started, then wait for them to exit until the deadline
+     * (in {@link System#currentTimeMillis()} terms), so that they release their files.
+     */
+    public void cancelAndWait(long deadline) throws InterruptedException {
+        for (ProcessHandle handle : destroyProcessTree()) {
+            long timeout = deadline - System.currentTimeMillis();
+            if (timeout > 0) {
+                try {
+                    handle.onExit().get(timeout, TimeUnit.MILLISECONDS);
+                } catch (ExecutionException | TimeoutException ignored) {
+                    // Still running: nothing more can be done
+                }
+            }
+        }
+    }
+
+    private List<ProcessHandle> destroyProcessTree() {
+        // Collect the descendants first: once the process is killed they are no longer linked to it
+        List<ProcessHandle> handles = new ArrayList<>(process.descendants().toList());
+        handles.add(process.toHandle());
+        handles.forEach(ProcessHandle::destroyForcibly);
+        return handles;
     }
 
     public void writeData(byte[] data) {

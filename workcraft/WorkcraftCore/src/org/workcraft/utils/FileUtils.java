@@ -1,5 +1,7 @@
 package org.workcraft.utils;
 
+import org.workcraft.tasks.ExternalProcessTask;
+
 import javax.swing.*;
 import java.io.*;
 import java.nio.channels.Channels;
@@ -34,7 +36,11 @@ public class FileUtils {
 
     static {
         try {
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> TEMP_DIRECTORIES.forEach(FileUtils::deleteTree)));
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                // Shutdown hooks run concurrently: kill the tools first, as a running tool keeps its files on Windows
+                ExternalProcessTask.killRunningProcesses();
+                TEMP_DIRECTORIES.forEach(FileUtils::deleteTree);
+            }));
         } catch (IllegalStateException ignored) {
             // Loaded during shutdown: nothing can be registered any more
         }
