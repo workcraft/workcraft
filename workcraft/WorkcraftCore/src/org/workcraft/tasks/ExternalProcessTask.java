@@ -105,7 +105,7 @@ public class ExternalProcessTask implements Task<ExternalProcessOutput>, Externa
         long deadline = System.currentTimeMillis() + KILL_TIMEOUT_MS;
         try {
             for (ExternalProcess process : RUNNING_PROCESSES) {
-                process.killTree(deadline);
+                process.cancelAndWait(deadline);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

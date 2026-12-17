@@ -156,22 +156,22 @@ public class ExternalProcess {
         waiterTread.start();
     }
 
+    /**
+     * Kill the process with the processes it started: those sharing its output would otherwise keep it from
+     * finishing.
+     */
     public void cancel() {
         if (isRunning()) {
-            process.destroyForcibly();
+            destroyProcessTree();
         }
     }
 
     /**
-     * Kill the started process and the processes it started, then wait for them to exit until the deadline
+     * Kill the started process with the processes it started, then wait for them to exit until the deadline
      * (in {@link System#currentTimeMillis()} terms), so that they release their files.
      */
-    public void killTree(long deadline) throws InterruptedException {
-        // Collect the descendants first: once the process is killed they are no longer linked to it
-        List<ProcessHandle> handles = new ArrayList<>(process.descendants().toList());
-        handles.add(process.toHandle());
-        handles.forEach(ProcessHandle::destroyForcibly);
-        for (ProcessHandle handle : handles) {
+    public void cancelAndWait(long deadline) throws InterruptedException {
+        for (ProcessHandle handle : destroyProcessTree()) {
             long timeout = deadline - System.currentTimeMillis();
             if (timeout > 0) {
                 try {
@@ -181,6 +181,14 @@ public class ExternalProcess {
                 }
             }
         }
+    }
+
+    private List<ProcessHandle> destroyProcessTree() {
+        // Collect the descendants first: once the process is killed they are no longer linked to it
+        List<ProcessHandle> handles = new ArrayList<>(process.descendants().toList());
+        handles.add(process.toHandle());
+        handles.forEach(ProcessHandle::destroyForcibly);
+        return handles;
     }
 
     public void writeData(byte[] data) {

@@ -65,13 +65,14 @@ class ExternalProcessTaskTests {
 
     @Test
     void cancelToolTest() throws Exception {
-        ExternalProcessTask task = new ExternalProcessTask(ToolStub.getCommand("sleep"), null);
+        ExternalProcessTask task = new ExternalProcessTask(ToolStub.getCommand("spawn"), null);
         CancellableMonitor monitor = new CancellableMonitor();
         CompletableFuture<Result<? extends ExternalProcessOutput>> future = CompletableFuture.supplyAsync(
                 () -> task.run(monitor));
 
-        List<ProcessHandle> processes = monitor.waitForProcesses(1);
+        List<ProcessHandle> processes = monitor.waitForProcesses(2);
         monitor.cancel();
+        // The child shares the tool's output, so the task finishes only once both are killed
         Result<? extends ExternalProcessOutput> result = future.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
         Assertions.assertTrue(result.isCancel());
         waitForExit(processes);
