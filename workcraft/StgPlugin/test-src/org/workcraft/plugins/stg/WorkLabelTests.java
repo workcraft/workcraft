@@ -128,4 +128,18 @@ class WorkLabelTests {
         Assertions.assertNull(WorkspaceUtils.getLabelQualifier(we));
     }
 
+    @Test
+    void savedFileTest() throws IOException, URISyntaxException, DeserialisationException {
+        WorkspaceEntry savedWe = load("a");
+        Assertions.assertEquals(dir.resolve("a").resolve(FILE_NAME).toFile(),
+                WorkspaceUtils.getSavedFileOrNull(savedWe));
+
+        WorkspaceEntry unsavedWe = Framework.getInstance().createWork(new ModelEntry(new StgDescriptor(), new Stg()),
+                "unsaved-file");
+
+        wes.add(unsavedWe);
+        Assertions.assertNotNull(Framework.getInstance().getWorkspace().getFile(unsavedWe));
+        Assertions.assertNull(WorkspaceUtils.getSavedFileOrNull(unsavedWe));
+    }
+
 }
