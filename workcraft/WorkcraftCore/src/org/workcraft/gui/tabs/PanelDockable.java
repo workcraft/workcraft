@@ -85,6 +85,11 @@ public class PanelDockable extends AbstractDockable {
 
     public void clearTabListeners() {
         dockableListeners.clear();
+        // The tabbed pane outlives this tab if other tabs remain in it
+        if (listenedTabbedPane != null) {
+            listenedTabbedPane.removeChangeListener(tabChangeListener);
+            listenedTabbedPane = null;
+        }
     }
 
     public boolean isMaximized() {

@@ -121,6 +121,8 @@ public class GraphEditorPanel extends JPanel implements StateObserver, GraphEdit
     private boolean firstPaint = true;
     private boolean updateEditorPanelRequested = true;
     private boolean updatePropertyViewRequested = true;
+    private final Timer updateEditorPanelTimer;
+    private final Timer updatePropertyTimer;
 
     public GraphEditorPanel(WorkspaceEntry we) {
         super(new BorderLayout());
@@ -154,10 +156,9 @@ public class GraphEditorPanel extends JPanel implements StateObserver, GraphEdit
 
         add(overlay, BorderLayout.CENTER);
 
-        // FIXME: timers need to be stopped at some point
-        Timer updateEditorPanelTimer = new Timer(EditorCommonSettings.getRedrawInterval(), new UpdateEditorActionListener());
+        updateEditorPanelTimer = new Timer(EditorCommonSettings.getRedrawInterval(), new UpdateEditorActionListener());
         updateEditorPanelTimer.start();
-        Timer updatePropertyTimer = new Timer(EditorCommonSettings.getRedrawInterval(), new UpdatePropertyActionListener());
+        updatePropertyTimer = new Timer(EditorCommonSettings.getRedrawInterval(), new UpdatePropertyActionListener());
         updatePropertyTimer.start();
 
         // This is a hack to prevent editor panel from loosing focus on Ctrl-UP key combination
@@ -171,6 +172,17 @@ public class GraphEditorPanel extends JPanel implements StateObserver, GraphEdit
                 //do nothing
             }
         });
+    }
+
+    /**
+     * Release what keeps a closed editor, its work and model reachable: the timers, the work observer and the
+     * centre button registered with a static action.
+     */
+    public void dispose() {
+        updateEditorPanelTimer.stop();
+        updatePropertyTimer.stop();
+        we.removeObserver(this);
+        MainWindowActions.VIEW_PAN_CENTER.removeActor(centerButton);
     }
 
     private void reshape() {
