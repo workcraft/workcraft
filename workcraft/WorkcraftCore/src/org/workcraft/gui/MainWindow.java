@@ -252,6 +252,8 @@ public class MainWindow extends JFrame {
             editorPanelDockable = DockingUtils.createEditorDockable(editorPanel, title, documentPlaceholder, persistentID);
             DockingManager.close(documentPlaceholder);
             DockingManager.unregisterDockable(documentPlaceholder);
+            // Its discarded tabbed pane still holds the editor, which would keep the work in memory after closing
+            documentPlaceholder.clearTabListeners();
         } else {
             Collection<EditorPanelDockable> editorPanelDockables = weDockableMap.values();
             DockingUtils.unmaximise(editorPanelDockables);
@@ -422,6 +424,9 @@ public class MainWindow extends JFrame {
             EditorPanelDockable removedEditorPanelDockable = weDockableMap.remove(we);
             if (removedEditorPanelDockable != null) {
                 removedEditorPanelDockable.clearTabListeners();
+            }
+            if (editor instanceof GraphEditorPanel editorPanel) {
+                editorPanel.dispose();
             }
             // A work is loaded only while it has an editor; a No to saving discards
             Framework.getInstance().closeWork(we);
