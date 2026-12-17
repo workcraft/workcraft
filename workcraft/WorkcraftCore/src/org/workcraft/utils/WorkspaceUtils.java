@@ -72,7 +72,7 @@ public class WorkspaceUtils {
      * not saved to a file. See getLabelQualifier for telling apart works of the same name.
      */
     public static String getLabelName(WorkspaceEntry we) {
-        File file = getSavedFile(Framework.getInstance().getWorkspace(), we);
+        File file = getSavedFileOrNull(we);
         return (file == null) ? we.getTitle() : getLabelName(file);
     }
 
@@ -91,13 +91,13 @@ public class WorkspaceUtils {
      */
     public static String getLabelQualifier(WorkspaceEntry we) {
         Workspace workspace = Framework.getInstance().getWorkspace();
-        File file = getSavedFile(workspace, we);
+        File file = getSavedFileOrNull(workspace, we);
         if (file == null) {
             return null;
         }
         List<File> otherFiles = new ArrayList<>();
         for (WorkspaceEntry otherWe : workspace.getWorks()) {
-            File otherFile = (otherWe == we) ? null : getSavedFile(workspace, otherWe);
+            File otherFile = (otherWe == we) ? null : getSavedFileOrNull(workspace, otherWe);
             if (otherFile != null) {
                 otherFiles.add(otherFile);
             }
@@ -126,7 +126,7 @@ public class WorkspaceUtils {
         Workspace workspace = Framework.getInstance().getWorkspace();
         Map<WorkspaceEntry, File> files = new HashMap<>();
         for (WorkspaceEntry we : workspace.getWorks()) {
-            File file = getSavedFile(workspace, we);
+            File file = getSavedFileOrNull(workspace, we);
             if (file != null) {
                 files.put(we, file);
             }
@@ -184,7 +184,15 @@ public class WorkspaceUtils {
         return "/" + String.join("/", reversed(dirNames));
     }
 
-    private static File getSavedFile(Workspace workspace, WorkspaceEntry we) {
+    /**
+     * Work file of the work, or null if it is not saved. Unlike Workspace.getFile, this is null for a new work, whose
+     * file in the workspace directory does not exist.
+     */
+    public static File getSavedFileOrNull(WorkspaceEntry we) {
+        return getSavedFileOrNull(Framework.getInstance().getWorkspace(), we);
+    }
+
+    private static File getSavedFileOrNull(Workspace workspace, WorkspaceEntry we) {
         File file = workspace.getFile(we);
         return ((file != null) && file.isFile() && FileFilters.isWorkFile(file)) ? file : null;
     }

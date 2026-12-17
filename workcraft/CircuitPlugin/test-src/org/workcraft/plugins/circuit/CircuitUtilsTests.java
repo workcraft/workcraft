@@ -4,8 +4,17 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.workcraft.Framework;
+import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.exceptions.InvalidConnectionException;
 import org.workcraft.plugins.circuit.utils.CircuitUtils;
+import org.workcraft.plugins.stg.Stg;
+import org.workcraft.plugins.stg.StgDescriptor;
+import org.workcraft.utils.PackageUtils;
+import org.workcraft.workspace.ModelEntry;
+import org.workcraft.workspace.WorkspaceEntry;
+
+import java.io.File;
+import java.net.URL;
 
 class CircuitUtilsTests {
 
@@ -101,6 +110,29 @@ class CircuitUtilsTests {
 
         // Nothing drives the port, so the stored state is ignored
         Assertions.assertFalse(CircuitUtils.findInitToOneFromDriver(fixture.getCircuit(), fixture.output));
+    }
+
+    @Test
+    void testSetEnvironmentToSavedStg() throws DeserialisationException {
+        Framework framework = Framework.getInstance();
+        String workName = PackageUtils.getPackagePath(getClass(), "celement.stg.work");
+        URL url = ClassLoader.getSystemClassLoader().getResource(workName);
+        WorkspaceEntry stgWe = framework.loadWork(url.getFile());
+        VisualCircuit visualCircuit = new VisualCircuit(new Circuit());
+        CircuitUtils.setTitleAndEnvironment(visualCircuit, stgWe);
+        File stgFile = framework.getWorkspace().getFile(stgWe);
+        framework.closeWork(stgWe);
+        Assertions.assertEquals(stgFile.getAbsoluteFile(), visualCircuit.getMathModel().getEnvironmentFile());
+    }
+
+    @Test
+    void testSetEnvironmentToUnsavedStg() {
+        Framework framework = Framework.getInstance();
+        WorkspaceEntry stgWe = framework.createWork(new ModelEntry(new StgDescriptor(), new Stg()), "unsaved");
+        VisualCircuit visualCircuit = new VisualCircuit(new Circuit());
+        CircuitUtils.setTitleAndEnvironment(visualCircuit, stgWe);
+        framework.closeWork(stgWe);
+        Assertions.assertNull(visualCircuit.getMathModel().getEnvironmentFile());
     }
 
 }
