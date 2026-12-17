@@ -69,14 +69,6 @@ public class NodeContextTracker<N extends Node, C extends Connection> extends Hi
             Node first = connection.getFirst();
             Node second = connection.getSecond();
 
-            LinkedHashSet<N> firstPostset = postsets.get(first);
-            if (firstPostset != null) {
-                firstPostset.remove(second);
-            }
-            LinkedHashSet<N> secondPreset = presets.get(second);
-            if (secondPreset != null) {
-                secondPreset.remove(first);
-            }
             LinkedHashSet<C> firstConnections = connections.get(first);
             if (firstConnections != null) {
                 firstConnections.remove(connection);
@@ -84,6 +76,20 @@ public class NodeContextTracker<N extends Node, C extends Connection> extends Hi
             LinkedHashSet<C> secondConnections = connections.get(second);
             if (secondConnections != null) {
                 secondConnections.remove(connection);
+            }
+            // A parallel connection keeps the nodes linked
+            boolean linked = (firstConnections != null) && firstConnections.stream()
+                    .anyMatch(c -> (c.getFirst() == first) && (c.getSecond() == second));
+
+            if (!linked) {
+                LinkedHashSet<N> firstPostset = postsets.get(first);
+                if (firstPostset != null) {
+                    firstPostset.remove(second);
+                }
+                LinkedHashSet<N> secondPreset = presets.get(second);
+                if (secondPreset != null) {
+                    secondPreset.remove(first);
+                }
             }
         }
 
