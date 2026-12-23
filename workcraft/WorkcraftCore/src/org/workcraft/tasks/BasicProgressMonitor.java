@@ -1,7 +1,9 @@
 package org.workcraft.tasks;
 
+import java.util.concurrent.CountDownLatch;
+
 public class BasicProgressMonitor<T> implements ProgressMonitor<T> {
-    private boolean finished = false;
+    private final CountDownLatch finished = new CountDownLatch(1);
     private Result<? extends T> result = null;
 
     @Override
@@ -28,19 +30,16 @@ public class BasicProgressMonitor<T> implements ProgressMonitor<T> {
     @Override
     public void isFinished(Result<? extends T> result) {
         this.result = result;
-        finished = true;
+        finished.countDown();
     }
 
-    @SuppressWarnings("BusyWait")
     public final Result<? extends T> waitResult() {
-        while (!finished) {
-            try {
-                Thread.sleep(100);
-            } catch (InterruptedException e) {
-                return null;
-            }
+        try {
+            finished.await();
+            return result;
+        } catch (InterruptedException e) {
+            return null;
         }
-        return result;
     }
 
 }

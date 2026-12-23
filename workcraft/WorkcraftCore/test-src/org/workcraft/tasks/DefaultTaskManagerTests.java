@@ -30,6 +30,12 @@ class DefaultTaskManagerTests {
         Assertions.assertTrue(result.isFailure());
     }
 
+    @Test
+    void interruptedWaitTest() {
+        Thread.currentThread().interrupt();
+        Assertions.assertNull(new BasicProgressMonitor<>().waitResult());
+    }
+
     // Stands for a change on another thread, as tasks start on their own threads
     @Test
     void addObserverWhileTaskStartsTest() {
