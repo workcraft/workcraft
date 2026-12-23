@@ -13,7 +13,6 @@ import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
-import java.lang.reflect.InvocationTargetException;
 
 public class TaskManagerPanel extends JPanel implements TaskMonitor {
 
@@ -75,28 +74,6 @@ public class TaskManagerPanel extends JPanel implements TaskMonitor {
         }
     }
 
-    static class TaskControlGenerator implements Runnable {
-        private TaskControl taskControl;
-        private final JPanel container;
-        private final String description;
-
-        TaskControlGenerator(JPanel container, String description) {
-            this.container = container;
-            this.description = description;
-        }
-
-        public TaskControl getTaskControl() {
-            return taskControl;
-        }
-
-        @Override
-        public void run() {
-            taskControl = new TaskControl(description);
-            container.add(taskControl);
-            container.revalidate();
-        }
-    }
-
     private final JPanel content;
     private final Runnable updater;
 
@@ -128,18 +105,16 @@ public class TaskManagerPanel extends JPanel implements TaskMonitor {
 
     @Override
     public <T> TaskControlMonitor<T> taskStarting(final String description) {
-        TaskControlGenerator tcg = new TaskControlGenerator(content, description);
-        if (SwingUtilities.isEventDispatchThread()) {
-            tcg.run();
-        } else {
-            try {
-                SwingUtilities.invokeAndWait(tcg);
-            } catch (InterruptedException | InvocationTargetException e) {
-                throw new RuntimeException(e);
-            }
-        }
+        TaskControl taskControl = GuiUtils.callOnEdt(() -> addTaskControl(description));
         updater.run();
-        return new TaskControlMonitor<>(this, tcg.getTaskControl());
+        return new TaskControlMonitor<>(this, taskControl);
+    }
+
+    private TaskControl addTaskControl(String description) {
+        TaskControl taskControl = new TaskControl(description);
+        content.add(taskControl);
+        content.revalidate();
+        return taskControl;
     }
 
     public boolean isEmpty() {
