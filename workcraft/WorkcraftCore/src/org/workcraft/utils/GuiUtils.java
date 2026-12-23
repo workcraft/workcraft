@@ -26,9 +26,12 @@ import java.awt.event.ActionListener;
 import java.awt.font.LineMetrics;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 public class GuiUtils {
 
@@ -416,6 +419,36 @@ public class GuiUtils {
         x = Math.min(x, restrictionBounds.x + restrictionBounds.width - width);
         y = Math.min(y, restrictionBounds.y + restrictionBounds.height - height);
         window.setBounds(x, y, width, height);
+    }
+
+    public static void runOnEdt(Runnable action) {
+        callOnEdt(() -> {
+            action.run();
+            return null;
+        });
+    }
+
+    /**
+     * Runs the action on the event dispatch thread and waits for its result. The caller must not hold a lock that
+     * the event dispatch thread may need.
+     */
+    public static <T> T callOnEdt(Supplier<T> action) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            return action.get();
+        }
+        AtomicReference<T> result = new AtomicReference<>();
+        try {
+            SwingUtilities.invokeAndWait(() -> result.set(action.get()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException cause) {
+                throw cause;
+            }
+            throw new IllegalStateException(e.getCause());
+        }
+        return result.get();
     }
 
 }
