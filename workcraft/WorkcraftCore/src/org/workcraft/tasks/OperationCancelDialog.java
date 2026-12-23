@@ -11,7 +11,6 @@ final class OperationCancelDialog<T> extends JDialog implements ProgressMonitor<
 
     private static final long serialVersionUID = 4633136071864781499L;
     private final TaskControl taskControl;
-    private boolean finished = false;
     private Result<? extends T> result = null;
 
     OperationCancelDialog(Window owner, String description) {
@@ -61,19 +60,10 @@ final class OperationCancelDialog<T> extends JDialog implements ProgressMonitor<
     public void isFinished(Result<? extends T> result) {
         this.result = result;
         SwingUtilities.invokeLater(() -> setVisible(false));
-        finished = true;
     }
 
-    @SuppressWarnings("BusyWait")
-    @Override
-    public Result<? extends T> waitResult() {
-        while (!finished) {
-            try {
-                Thread.sleep(100);
-            } catch (InterruptedException e) {
-                return null;
-            }
-        }
+    // Set by the time the dialog closes, as only isFinished hides it
+    Result<? extends T> getResult() {
         return result;
     }
 

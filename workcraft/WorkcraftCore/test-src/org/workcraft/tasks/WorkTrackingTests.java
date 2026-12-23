@@ -89,6 +89,32 @@ class WorkTrackingTests {
     }
 
     @Test
+    void observerCancelReachesTaskTest() {
+        ProgressMonitor<Object> observer = new BasicProgressMonitor<>() {
+            @Override
+            public boolean isCancelRequested() {
+                return true;
+            }
+        };
+
+        Task<Object> task = monitor -> monitor.isCancelRequested() ? Result.cancel() : Result.success();
+        Result<?> result = taskManager.callForWork(new WorkspaceEntry(),
+                () -> taskManager.execute(task, "Test task", observer));
+
+        Assertions.assertTrue(result.isCancel());
+    }
+
+    @Test
+    void finishedTaskLeavesOtherWorkBusyTest() {
+        WorkspaceEntry we = new WorkspaceEntry();
+        WorkspaceEntry otherWe = new WorkspaceEntry();
+        queueForWork(we, waitingTask, null);
+        taskManager.callForWork(otherWe, () -> taskManager.execute(monitor -> Result.success(), "Other task"));
+        Assertions.assertEquals(Set.of(we), Set.copyOf(taskManager.getBusyWorks()));
+        release.countDown();
+    }
+
+    @Test
     void subtaskInheritsWorkTest() throws InterruptedException {
         WorkspaceEntry we = new WorkspaceEntry();
         BasicProgressMonitor<Object> subtaskMonitor = new BasicProgressMonitor<>();

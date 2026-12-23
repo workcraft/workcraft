@@ -7,5 +7,4 @@ public interface ProgressMonitor<T> {
     void stdout(byte[] data);
     void stderr(byte[] data);
     void isFinished(Result<? extends T> result);
-    Result<? extends T> waitResult();
 }

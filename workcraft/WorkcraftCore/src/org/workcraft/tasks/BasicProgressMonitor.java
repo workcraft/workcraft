@@ -32,7 +32,6 @@ public class BasicProgressMonitor<T> implements ProgressMonitor<T> {
     }
 
     @SuppressWarnings("BusyWait")
-    @Override
     public final Result<? extends T> waitResult() {
         while (!finished) {
             try {
