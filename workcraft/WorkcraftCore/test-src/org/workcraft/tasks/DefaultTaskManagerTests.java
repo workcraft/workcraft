@@ -30,4 +30,20 @@ class DefaultTaskManagerTests {
         Assertions.assertTrue(result.isFailure());
     }
 
+    // Stands for a change on another thread, as tasks start on their own threads
+    @Test
+    void addObserverWhileTaskStartsTest() {
+        DefaultTaskManager taskManager = new DefaultTaskManager();
+        taskManager.addObserver(new TaskMonitor() {
+            @Override
+            public <T> ProgressMonitor<T> taskStarting(String description) {
+                taskManager.addObserver(this);
+                return new BasicProgressMonitor<>();
+            }
+        });
+
+        Result<?> result = taskManager.execute(monitor -> Result.success(), "Task");
+        Assertions.assertTrue(result.isSuccess());
+    }
+
 }
