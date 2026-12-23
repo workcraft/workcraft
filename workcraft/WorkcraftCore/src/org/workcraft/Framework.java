@@ -27,7 +27,6 @@ import org.workcraft.workspace.*;
 
 import javax.swing.*;
 import java.io.*;
-import java.lang.reflect.InvocationTargetException;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.regex.Matcher;
@@ -505,19 +504,10 @@ public final class Framework {
         }
         System.out.println("Switching to GUI mode...");
 
-        if (SwingUtilities.isEventDispatchThread()) {
+        GuiUtils.runOnEdt(() -> {
             mainWindow = new MainWindow();
             mainWindow.startup();
-        } else {
-            try {
-                SwingUtilities.invokeAndWait(() -> {
-                    mainWindow = new MainWindow();
-                    mainWindow.startup();
-                });
-            } catch (InterruptedException | InvocationTargetException e) {
-                e.printStackTrace();
-            }
-        }
+        });
 
         contextFactory.call(cx -> {
             Object guiScriptable = Context.javaToJS(mainWindow, systemScope);
