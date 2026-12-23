@@ -230,6 +230,10 @@ public class MainWindow extends JFrame {
     }
 
     public GraphEditor getOrCreateEditor(WorkspaceEntry we) {
+        return GuiUtils.callOnEdt(() -> getOrCreateEditorOnEdt(we));
+    }
+
+    private GraphEditor getOrCreateEditorOnEdt(WorkspaceEntry we) {
         EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
         if (editorPanelDockable == null) {
             return createEditor(we);
@@ -930,6 +934,10 @@ public class MainWindow extends JFrame {
     }
 
     public void requestFocus(WorkspaceEntry we) {
+        GuiUtils.runOnEdt(() -> requestFocusOnEdt(we));
+    }
+
+    private void requestFocusOnEdt(WorkspaceEntry we) {
         EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
         if (editorPanelDockable != null) {
             requestFocus(editorPanelDockable);
@@ -1432,6 +1440,10 @@ public class MainWindow extends JFrame {
      * discarded and tasks are cancelled.
      */
     public void closeEditor(WorkspaceEntry we, boolean prompt) {
+        GuiUtils.runOnEdt(() -> closeEditorOnEdt(we, prompt));
+    }
+
+    private void closeEditorOnEdt(WorkspaceEntry we, boolean prompt) {
         EditorPanelDockable editorPanelDockable = weDockableMap.get(we);
         if (editorPanelDockable != null) {
             closeEditorPanelDockable(editorPanelDockable, prompt);
