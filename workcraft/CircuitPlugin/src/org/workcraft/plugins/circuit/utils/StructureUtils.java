@@ -46,7 +46,7 @@ public final class StructureUtils {
     }
 
     public static Set<FunctionComponent> getPostsetComponents(final Circuit circuit, MathNode curNode) {
-        Set<FunctionComponent> result = new LinkedHashSet<>();
+        Set<FunctionComponent> result = new HashSet<>();
         Set<Node> visited = new HashSet<>();
         Queue<Node> queue = new ArrayDeque<>();
         if (curNode instanceof FunctionComponent component) {

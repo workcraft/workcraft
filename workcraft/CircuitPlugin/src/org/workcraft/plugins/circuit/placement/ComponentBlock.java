@@ -1,0 +1,83 @@
+package org.workcraft.plugins.circuit.placement;
+
+import org.workcraft.dom.visual.TransformHelper;
+import org.workcraft.dom.visual.VisualComponent;
+import org.workcraft.plugins.circuit.VisualContact;
+import org.workcraft.utils.Hierarchy;
+
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * A component or port with the basic gates that drive its inputs, placed as one unit.
+ */
+class ComponentBlock {
+
+    private final VisualComponent mainComponent;
+    private final Map<VisualComponent, Point2D> componentOffsets = new LinkedHashMap<>();
+    private final Rectangle2D bounds = new Rectangle2D.Double();
+
+    private double y = 0.0;
+
+    ComponentBlock(VisualComponent mainComponent) {
+        this.mainComponent = mainComponent;
+        bounds.setRect(getBounds(mainComponent));
+        componentOffsets.put(mainComponent, new Point2D.Double());
+    }
+
+    void addComponent(VisualComponent component, Point2D offset) {
+        componentOffsets.put(component, offset);
+        Rectangle2D bb = getBounds(component);
+        bounds.add(new Rectangle2D.Double(bb.getX() + offset.getX(), bb.getY() + offset.getY(),
+                bb.getWidth(), bb.getHeight()));
+    }
+
+    static Rectangle2D getBounds(VisualComponent component) {
+        // Names and labels can be hidden, so they must not change the layout
+        Rectangle2D result = component.getInternalBoundingBoxInLocalSpace();
+        for (VisualContact contact : Hierarchy.getChildrenOfType(component, VisualContact.class)) {
+            result.add(contact.getX(), contact.getY());
+        }
+        return result;
+    }
+
+    VisualComponent getMainComponent() {
+        return mainComponent;
+    }
+
+    Rectangle2D getBounds() {
+        return bounds;
+    }
+
+    double getY() {
+        return y;
+    }
+
+    void setY(double value) {
+        y = value;
+    }
+
+    Point2D getContactOffset(VisualContact contact) {
+        if (contact == mainComponent) {
+            return new Point2D.Double();
+        }
+        Point2D offset = componentOffsets.get((VisualComponent) contact.getParent());
+        return new Point2D.Double(offset.getX() + contact.getX(), offset.getY() + contact.getY());
+    }
+
+    /**
+     * Reserves space for a replica to the left of the contact.
+     */
+    void addReplica(VisualContact contact, double width) {
+        Point2D offset = getContactOffset(contact);
+        bounds.add(offset.getX() - width, offset.getY());
+    }
+
+    void placeComponents(double x) {
+        componentOffsets.forEach((component, offset) -> component.setRootSpacePosition(new Point2D.Double(
+                TransformHelper.snapP5(x + offset.getX()), y + offset.getY())));
+    }
+
+}
