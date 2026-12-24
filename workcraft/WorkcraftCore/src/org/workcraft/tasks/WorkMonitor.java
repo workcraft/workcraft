@@ -10,10 +10,13 @@ import org.workcraft.workspace.WorkspaceEntry;
 class WorkMonitor<T> extends ProgressMonitorArray<T> {
 
     private final WorkspaceEntry we;
+    private final boolean holdable;
     private volatile boolean cancelled = false;
+    private boolean held = false;
 
-    WorkMonitor(WorkspaceEntry we, ProgressMonitor<? super T> observer) {
+    WorkMonitor(WorkspaceEntry we, ProgressMonitor<? super T> observer, boolean holdable) {
         this.we = we;
+        this.holdable = holdable;
         if (observer != null) {
             add(observer);
         }
@@ -27,6 +30,25 @@ class WorkMonitor<T> extends ProgressMonitorArray<T> {
         cancelled = true;
     }
 
+    synchronized void hold() {
+        held = holdable;
+    }
+
+    synchronized void release() {
+        held = false;
+        notifyAll();
+    }
+
+    private synchronized void waitRelease() {
+        try {
+            while (held) {
+                wait();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     @Override
     public boolean isCancelRequested() {
         return cancelled || super.isCancelRequested();
@@ -34,6 +56,7 @@ class WorkMonitor<T> extends ProgressMonitorArray<T> {
 
     @Override
     public void isFinished(Result<? extends T> result) {
+        waitRelease();
         super.isFinished(cancelled ? Result.cancel() : result);
     }
 

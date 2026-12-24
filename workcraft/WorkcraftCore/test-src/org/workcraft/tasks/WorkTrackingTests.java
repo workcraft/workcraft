@@ -13,6 +13,8 @@ import java.util.function.BooleanSupplier;
 class WorkTrackingTests {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
+    // Enough for a result that is not held to arrive
+    private static final Duration HOLD_CHECK_TIME = Duration.ofMillis(200);
 
     private final DefaultTaskManager taskManager = new DefaultTaskManager();
     private final CountDownLatch release = new CountDownLatch(1);
@@ -86,6 +88,87 @@ class WorkTrackingTests {
         release.countDown();
         Result<?> otherResult = Assertions.assertTimeoutPreemptively(TIMEOUT, otherMonitor::waitResult);
         Assertions.assertTrue(otherResult.isSuccess());
+    }
+
+    private static void assertResultHeld(BasicProgressMonitor<Object> monitor) {
+        Assertions.assertThrows(AssertionError.class,
+                () -> Assertions.assertTimeoutPreemptively(HOLD_CHECK_TIME, monitor::waitResult));
+    }
+
+    @Test
+    void heldResultDeliveredOnReleaseTest() {
+        WorkspaceEntry we = new WorkspaceEntry();
+        BasicProgressMonitor<Object> monitor = new BasicProgressMonitor<>();
+        queueForWork(we, waitingTask, monitor);
+        taskManager.holdResults(Set.of(we));
+        release.countDown();
+        assertResultHeld(monitor);
+        Assertions.assertEquals(Set.of(we), Set.copyOf(taskManager.getBusyWorks()));
+
+        taskManager.releaseResults(Set.of(we));
+        Result<?> result = Assertions.assertTimeoutPreemptively(TIMEOUT, monitor::waitResult);
+        Assertions.assertTrue(result.isSuccess());
+        waitUntil(() -> taskManager.getBusyWorks().isEmpty());
+    }
+
+    @Test
+    void heldResultDroppedOnCancelTest() {
+        WorkspaceEntry we = new WorkspaceEntry();
+        BasicProgressMonitor<Object> monitor = new BasicProgressMonitor<>();
+        queueForWork(we, waitingTask, monitor);
+        taskManager.holdResults(Set.of(we));
+        release.countDown();
+        assertResultHeld(monitor);
+
+        taskManager.cancelTasks(we);
+        taskManager.releaseResults(Set.of(we));
+        Result<?> result = Assertions.assertTimeoutPreemptively(TIMEOUT, monitor::waitResult);
+        Assertions.assertTrue(result.isCancel());
+    }
+
+    @Test
+    void heldTaskWithSubtaskFinishesForObserversTest() throws InterruptedException {
+        CountDownLatch started = new CountDownLatch(2);
+        CountDownLatch finished = new CountDownLatch(2);
+        taskManager.addObserver(new TaskMonitor() {
+            @Override
+            public <T> ProgressMonitor<T> taskStarting(String description) {
+                started.countDown();
+                return new BasicProgressMonitor<>() {
+                    @Override
+                    public void isFinished(Result<? extends T> result) {
+                        finished.countDown();
+                    }
+                };
+            }
+        });
+
+        WorkspaceEntry we = new WorkspaceEntry();
+        BasicProgressMonitor<Object> monitor = new BasicProgressMonitor<>();
+        Task<Object> chainTask = chainMonitor -> taskManager.execute(waitingTask, "Subtask");
+        queueForWork(we, chainTask, monitor);
+        Assertions.assertTrue(started.await(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS));
+
+        taskManager.holdResults(Set.of(we));
+        release.countDown();
+        Assertions.assertTrue(finished.await(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS));
+        assertResultHeld(monitor);
+
+        taskManager.releaseResults(Set.of(we));
+        Assertions.assertTimeoutPreemptively(TIMEOUT, monitor::waitResult);
+    }
+
+    @Test
+    void holdSkipsOtherWorksAndLaterTasksTest() {
+        WorkspaceEntry we = new WorkspaceEntry();
+        BasicProgressMonitor<Object> otherMonitor = new BasicProgressMonitor<>();
+        BasicProgressMonitor<Object> laterMonitor = new BasicProgressMonitor<>();
+        queueForWork(new WorkspaceEntry(), waitingTask, otherMonitor);
+        taskManager.holdResults(Set.of(we));
+        queueForWork(we, waitingTask, laterMonitor);
+        release.countDown();
+        Assertions.assertTimeoutPreemptively(TIMEOUT, otherMonitor::waitResult);
+        Assertions.assertTimeoutPreemptively(TIMEOUT, laterMonitor::waitResult);
     }
 
     @Test

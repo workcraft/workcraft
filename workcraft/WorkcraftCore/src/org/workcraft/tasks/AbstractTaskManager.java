@@ -4,9 +4,11 @@ import org.workcraft.workspace.WorkspaceEntry;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public abstract class AbstractTaskManager implements TaskManager {
@@ -51,7 +53,8 @@ public abstract class AbstractTaskManager implements TaskManager {
         if (we == null) {
             return rawExecute(task, description, observer);
         }
-        WorkMonitor<T> workMonitor = startWorkMonitor(we, observer);
+        // Holding the result of a subtask would stall its parent
+        WorkMonitor<T> workMonitor = startWorkMonitor(we, observer, false);
         try {
             return rawExecute(task, description, workMonitor);
         } finally {
@@ -72,7 +75,7 @@ public abstract class AbstractTaskManager implements TaskManager {
             thread = new Thread(() -> rawExecute(task, description, observer));
         } else {
             // Register before the thread starts, so the work is busy as soon as queue returns
-            WorkMonitor<T> workMonitor = startWorkMonitor(we, observer);
+            WorkMonitor<T> workMonitor = startWorkMonitor(we, observer, true);
             thread = new Thread(() -> {
                 CURRENT_WORK.set(we);
                 try {
@@ -114,17 +117,33 @@ public abstract class AbstractTaskManager implements TaskManager {
 
     @Override
     public final void cancelTasks(WorkspaceEntry we) {
+        forEachWorkMonitor(Collections.singleton(we), WorkMonitor::cancel);
+    }
+
+    @Override
+    public final void holdResults(Collection<WorkspaceEntry> wes) {
+        forEachWorkMonitor(wes, WorkMonitor::hold);
+    }
+
+    @Override
+    public final void releaseResults(Collection<WorkspaceEntry> wes) {
+        forEachWorkMonitor(wes, WorkMonitor::release);
+    }
+
+    private void forEachWorkMonitor(Collection<WorkspaceEntry> wes, Consumer<WorkMonitor<?>> action) {
         synchronized (workMonitors) {
             for (WorkMonitor<?> workMonitor : workMonitors) {
-                if (workMonitor.getWorkspaceEntry() == we) {
-                    workMonitor.cancel();
+                if (wes.contains(workMonitor.getWorkspaceEntry())) {
+                    action.accept(workMonitor);
                 }
             }
         }
     }
 
-    private <T> WorkMonitor<T> startWorkMonitor(WorkspaceEntry we, ProgressMonitor<? super T> observer) {
-        WorkMonitor<T> workMonitor = new WorkMonitor<>(we, observer);
+    private <T> WorkMonitor<T> startWorkMonitor(WorkspaceEntry we, ProgressMonitor<? super T> observer,
+            boolean holdable) {
+
+        WorkMonitor<T> workMonitor = new WorkMonitor<>(we, observer, holdable);
         synchronized (workMonitors) {
             workMonitors.add(workMonitor);
         }

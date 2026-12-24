@@ -99,7 +99,9 @@ public class MainWindow extends JFrame {
     // Heading and the first items of a list in a dialog; the log gets the whole list
     private static final int MAX_LISTED_LINES = 6;
     private static final String DETAILS_IN_OUTPUT = "\n\nSee Output window for more details.";
-    private static final String QUESTION_CANCEL_TASKS_AND_CLOSE = "Cancel them and close?";
+    // These questions must hold also if the tasks finish while the dialog is open
+    private static final String QUESTION_CLOSE_WITH_TASKS = "\n\nClose and discard their results?";
+    private static final String QUESTION_EXIT_WITH_TASKS = "\n\nExit and discard their results?";
     private static final String SYMBOL_INFO = Character.toString((char) 0x2709);
     private static final String SYMBOL_PROBLEM = Character.toString((char) 0x26A0);
 
@@ -412,13 +414,15 @@ public class MainWindow extends JFrame {
             return;
         }
         WorkspaceEntry we = editor.getWorkspaceEntry();
+        TaskManager taskManager = Framework.getInstance().getTaskManager();
+        taskManager.holdResults(Collections.singleton(we));
         try {
             // Switch to default tool in case there were captured mementos
             Toolbox toolbox = getToolbox(we);
             toolbox.selectDefaultTool();
             // Ask about running tasks and unsaved changes if necessary
             if (promptSave) {
-                confirmCancellingTasksOrCancel(Collections.singleton(we), QUESTION_CANCEL_TASKS_AND_CLOSE);
+                confirmCancellingTasksOrCancel(Collections.singleton(we), QUESTION_CLOSE_WITH_TASKS);
                 saveChangedWorkOrCancel(we);
             }
             // Un-maximise the editor panel
@@ -463,6 +467,8 @@ public class MainWindow extends JFrame {
             editorPanelDockable.setClosed(true);
         } catch (OperationCancelledException ignored) {
             // Operation cancelled by the user
+        } finally {
+            taskManager.releaseResults(Collections.singleton(we));
         }
     }
 
@@ -763,19 +769,14 @@ public class MainWindow extends JFrame {
     }
 
     public void shutdown() throws OperationCancelledException {
-        // Ask before the save prompts, but cancel the tasks only once nothing can abort the exit
         TaskManager taskManager = Framework.getInstance().getTaskManager();
-        Collection<WorkspaceEntry> busyWes = confirmCancellingTasksOrCancel(taskManager.getBusyWorks(),
-                "Cancel them and exit?");
-
-        Workspace workspace = Framework.getInstance().getWorkspace();
-        // Works without an open editor would be lost too, so offer to save all of them
-        saveChangedWorksOrCancel(workspace.getWorks(), true);
-        closeEditorPanelDockables();
-        if (!weDockableMap.isEmpty()) {
-            throw new OperationCancelledException();
+        Collection<WorkspaceEntry> busyWes = taskManager.getBusyWorks();
+        taskManager.holdResults(busyWes);
+        try {
+            closeWorksOrCancel(busyWes);
+        } finally {
+            taskManager.releaseResults(busyWes);
         }
-        busyWes.forEach(taskManager::cancelTasks);
         saveWindowGeometryToConfig();
         saveToolbarParametersToConfig();
         // Capture the window layout while the dock tree is still fully attached and visible.
@@ -785,6 +786,19 @@ public class MainWindow extends JFrame {
         outputLogPanel.releaseStream();
         errorLogPanel.releaseStream();
         setVisible(false);
+    }
+
+    private void closeWorksOrCancel(Collection<WorkspaceEntry> candidates) throws OperationCancelledException {
+        // Ask before the save prompts, but cancel the tasks only once nothing can abort the exit
+        Collection<WorkspaceEntry> busyWes = confirmCancellingTasksOrCancel(candidates, QUESTION_EXIT_WITH_TASKS);
+        Workspace workspace = Framework.getInstance().getWorkspace();
+        // Works without an open editor would be lost too, so offer to save all of them
+        saveChangedWorksOrCancel(workspace.getWorks(), true);
+        closeEditorPanelDockables();
+        if (!weDockableMap.isEmpty()) {
+            throw new OperationCancelledException();
+        }
+        busyWes.forEach(Framework.getInstance().getTaskManager()::cancelTasks);
     }
 
     private static void saveDockingLayout() {
@@ -1405,13 +1419,19 @@ public class MainWindow extends JFrame {
     }
 
     public void closeAllEditorPanelDockables() {
+        TaskManager taskManager = Framework.getInstance().getTaskManager();
+        // Closing the editors removes them from the map
+        Collection<WorkspaceEntry> wes = new HashSet<>(weDockableMap.keySet());
+        taskManager.holdResults(wes);
         try {
-            confirmCancellingTasksOrCancel(weDockableMap.keySet(), QUESTION_CANCEL_TASKS_AND_CLOSE);
+            confirmCancellingTasksOrCancel(wes, QUESTION_CLOSE_WITH_TASKS);
             saveChangedWorksOrCancel(weDockableMap.keySet(), true);
             // Unticked works are discarded, as their editors close without asking
             closeEditorPanelDockables();
         } catch (OperationCancelledException ignored) {
             // Operation cancelled by the user
+        } finally {
+            taskManager.releaseResults(wes);
         }
     }
 
@@ -1453,12 +1473,16 @@ public class MainWindow extends JFrame {
         if (editorPanelDockable != null) {
             closeEditorPanelDockable(editorPanelDockable, prompt);
         } else if (prompt && (we != null) && (we.getWorkspacePath() != null)) {
+            TaskManager taskManager = Framework.getInstance().getTaskManager();
+            taskManager.holdResults(Collections.singleton(we));
             try {
-                confirmCancellingTasksOrCancel(Collections.singleton(we), QUESTION_CANCEL_TASKS_AND_CLOSE);
+                confirmCancellingTasksOrCancel(Collections.singleton(we), QUESTION_CLOSE_WITH_TASKS);
                 saveChangedWorkOrCancel(we);
                 Framework.getInstance().closeWork(we);
             } catch (OperationCancelledException ignored) {
                 // Operation cancelled by the user
+            } finally {
+                taskManager.releaseResults(Collections.singleton(we));
             }
         }
     }
