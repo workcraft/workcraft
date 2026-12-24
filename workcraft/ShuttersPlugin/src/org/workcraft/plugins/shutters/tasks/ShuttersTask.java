@@ -42,6 +42,10 @@ public class ShuttersTask implements Task<ShuttersOutput>, ExternalProcessListen
         if (result.isCancel()) {
             return Result.cancel();
         }
+        if (result.isFailure()) {
+            // The tool could not be started
+            return Result.failure(new ShuttersOutput(result.getCause().getMessage(), ""));
+        }
 
         String stdout = result.getPayload().getStdoutString();
         String stderr = result.getPayload().getStderrString();

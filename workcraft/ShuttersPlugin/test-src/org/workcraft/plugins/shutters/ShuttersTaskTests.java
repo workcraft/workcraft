@@ -50,4 +50,18 @@ class ShuttersTaskTests {
         Assertions.assertEquals("Shutters error", result.getPayload().getStdout());
     }
 
+    @Test
+    void testMissingShutters(@TempDir File dir) {
+        String command = new File(dir, "shutters-missing").getAbsolutePath();
+        ShuttersSettings.setShuttersCommand(command);
+        // Any existing file passes the check for Espresso
+        ShuttersSettings.setEspressoCommand(ProcessHandle.current().info().command().orElseThrow());
+        ShuttersTask task = new ShuttersTask(new WorkspaceEntry(), dir);
+
+        Result<? extends ShuttersOutput> result = task.run(new BasicProgressMonitor<>());
+
+        Assertions.assertTrue(result.isFailure());
+        Assertions.assertTrue(result.getPayload().getError().contains(command));
+    }
+
 }

@@ -31,6 +31,10 @@ public class LtscatTask implements Task<LtscatOutput>, ExternalProcessListener {
         if (result.isCancel()) {
             return Result.cancel();
         }
+        if (result.isFailure()) {
+            // The tool could not be started
+            return Result.failure(new LtscatOutput(result.getCause().getMessage(), ""));
+        }
 
         String stdout = result.getPayload().getStdoutString();
         String stderr = result.getPayload().getStderrString();
