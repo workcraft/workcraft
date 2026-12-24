@@ -2,8 +2,6 @@ package org.workcraft.plugins.petrify.tasks;
 
 import org.workcraft.Framework;
 import org.workcraft.dom.math.MathModel;
-import org.workcraft.dom.references.ReferenceHelper;
-import org.workcraft.dom.visual.VisualModel;
 import org.workcraft.exceptions.NoExporterException;
 import org.workcraft.interop.Exporter;
 import org.workcraft.interop.ExternalProcessListener;
@@ -11,8 +9,6 @@ import org.workcraft.interop.Format;
 import org.workcraft.plugins.fsm.Fsm;
 import org.workcraft.plugins.fst.interop.SgFormat;
 import org.workcraft.plugins.petri.PetriModel;
-import org.workcraft.plugins.petri.Place;
-import org.workcraft.plugins.petri.utils.PetriUtils;
 import org.workcraft.plugins.petrify.PetrifySettings;
 import org.workcraft.plugins.stg.Mutex;
 import org.workcraft.plugins.stg.Stg;
@@ -73,27 +69,8 @@ public class TransformationTask implements Task<TransformationOutput>, ExternalP
             command.add("-o");
             command.add(stgFile.getAbsolutePath());
 
-            MathModel model = we.getModelEntry().getMathModel();
-
-            // Check for isolated marked places and temporary remove them is requested
-            if (model instanceof PetriModel petri) {
-                HashSet<Place> isolatedPlaces = PetriUtils.getIsolatedMarkedPlaces(petri);
-                if (!isolatedPlaces.isEmpty()) {
-                    String refStr = ReferenceHelper.getNodesAsWrapString(petri, isolatedPlaces);
-                    String message = "Petrify does not support isolated marked places.\n\n"
-                            + "Problematic places are:\n" + refStr;
-
-                    String question = "\n\nProceed without these places?";
-                    if (!DialogUtils.showConfirmWarning(message, question, "Petrify transformation", true)) {
-                        return Result.cancel();
-                    }
-                    we.captureMemento();
-                    VisualModel visualModel = we.getModelEntry().getVisualModel();
-                    PetriUtils.removeIsolatedMarkedVisualPlaces(visualModel);
-                }
-            }
-
             // Input file
+            MathModel model = we.getModelEntry().getMathModel();
             File modelFile = getInputFile(model, directory);
             command.add(modelFile.getAbsolutePath());
 
@@ -121,8 +98,6 @@ public class TransformationTask implements Task<TransformationOutput>, ExternalP
             return Result.exception(result.getCause());
         } catch (Throwable e) {
             throw new RuntimeException(e);
-        } finally {
-            we.cancelMemento();
         }
     }
 

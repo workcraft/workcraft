@@ -1,16 +1,12 @@
 package org.workcraft.plugins.petrify.tasks;
 
 import org.workcraft.Framework;
-import org.workcraft.dom.references.ReferenceHelper;
-import org.workcraft.dom.visual.VisualModel;
 import org.workcraft.exceptions.NoExporterException;
 import org.workcraft.interop.Exporter;
 import org.workcraft.interop.ExternalProcessListener;
 import org.workcraft.plugins.circuit.genlib.LibraryManager;
 import org.workcraft.plugins.circuit.utils.VerilogUtils;
 import org.workcraft.plugins.circuit.verilog.VerilogModule;
-import org.workcraft.plugins.petri.Place;
-import org.workcraft.plugins.petri.utils.PetriUtils;
 import org.workcraft.plugins.petrify.PetrifySettings;
 import org.workcraft.plugins.stg.Mutex;
 import org.workcraft.plugins.stg.Stg;
@@ -25,7 +21,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 
 public class SynthesisTask implements Task<SynthesisOutput>, ExternalProcessListener {
@@ -115,25 +110,8 @@ public class SynthesisTask implements Task<SynthesisOutput>, ExternalProcessList
         command.add("-vl");
         command.add(verilogFile.getAbsolutePath());
 
-        Stg stg = WorkspaceUtils.getAs(we, Stg.class);
-
-        // Check for isolated marked places and temporary remove them if requested
-        HashSet<Place> isolatedPlaces = PetriUtils.getIsolatedMarkedPlaces(stg);
-        if (!isolatedPlaces.isEmpty()) {
-            String refStr = ReferenceHelper.getNodesAsWrapString(stg, isolatedPlaces);
-            String message = "Petrify does not support isolated marked places.\n\n"
-                    + "Problematic places are:\n" + refStr;
-
-            String question = "\n\nProceed without these places?";
-            if (!DialogUtils.showConfirmWarning(message, question, "Petrify synthesis", true)) {
-                return Result.cancel();
-            }
-            we.captureMemento();
-            VisualModel visualModel = we.getModelEntry().getVisualModel();
-            PetriUtils.removeIsolatedMarkedVisualPlaces(visualModel);
-        }
-
         // Input file
+        Stg stg = WorkspaceUtils.getAs(we, Stg.class);
         File stgFile = getInputFile(stg, directory);
         command.add(stgFile.getAbsolutePath());
 
@@ -170,8 +148,6 @@ public class SynthesisTask implements Task<SynthesisOutput>, ExternalProcessList
             return Result.exception(result.getCause());
         } catch (IOException e) {
             throw new RuntimeException(e);
-        } finally {
-            we.cancelMemento();
         }
     }
 
