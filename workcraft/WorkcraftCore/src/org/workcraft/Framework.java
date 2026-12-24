@@ -620,10 +620,17 @@ public final class Framework {
             // Attempt automatic layout only if the model entry changed (because of creating visual layer)
             if ((me == we.getModelEntry()) || LayoutUtils.attemptLayout(we)) {
                 openWorkEditor(we);
+            } else {
+                logWithoutEditor(we);
             }
         }
         we.setChanged(changed);
         return we;
+    }
+
+    public void logWithoutEditor(WorkspaceEntry we) {
+        LogUtils.logInfo("Model '" + we.getFileName() + "' is loaded without editor; "
+                + "use its context menu in the Workspace panel to run commands");
     }
 
     private ModelEntry createVisualIfAbsent(ModelEntry me) {

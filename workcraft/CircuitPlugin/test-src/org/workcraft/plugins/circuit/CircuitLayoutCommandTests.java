@@ -8,6 +8,7 @@ import org.workcraft.dom.visual.VisualTransformableNode;
 import org.workcraft.dom.visual.connections.ControlPoint;
 import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.exceptions.LayoutException;
+import org.workcraft.plugins.builtin.settings.EditorCommonSettings;
 import org.workcraft.plugins.circuit.commands.CircuitLayoutCommand;
 import org.workcraft.plugins.circuit.commands.CircuitLayoutPlacementCommand;
 import org.workcraft.plugins.circuit.commands.CircuitLayoutRoutingCommand;
@@ -17,6 +18,7 @@ import org.workcraft.tasks.TaskManager;
 import org.workcraft.tasks.TaskMonitor;
 import org.workcraft.utils.BackendUtils;
 import org.workcraft.utils.Hierarchy;
+import org.workcraft.utils.LayoutUtils;
 import org.workcraft.utils.PackageUtils;
 import org.workcraft.utils.WorkspaceUtils;
 import org.workcraft.workspace.WorkspaceEntry;
@@ -100,6 +102,32 @@ class CircuitLayoutCommandTests {
         int placementBendCount = getBendCount(we);
         new CircuitLayoutRoutingCommand().execute(we);
         Assertions.assertTrue(placementBendCount < getBendCount(we));
+        Framework.getInstance().closeWork(we);
+    }
+
+    @Test
+    void quickLayoutPlacesComponentsTest() throws DeserialisationException {
+        WorkspaceEntry we = loadVmeTm();
+        VisualCircuit circuit = WorkspaceUtils.getAs(we, VisualCircuit.class);
+        Assertions.assertInstanceOf(CircuitLayoutPlacementCommand.class, circuit.getFallbackLayouter());
+        Framework.getInstance().closeWork(we);
+    }
+
+    @Test
+    void automaticLayoutAsksAboutLargeModelTest() throws DeserialisationException {
+        WorkspaceEntry we = loadVmeTm();
+        List<String> geometry = getGeometry(we);
+        int size = EditorCommonSettings.getLargeModelSize();
+        EditorCommonSettings.setLargeModelSize(0);
+        try {
+            // The question is answered with "Without editor" when there is no GUI
+            Assertions.assertFalse(LayoutUtils.attemptLayout(we));
+            Assertions.assertEquals(geometry, getGeometry(we));
+        } finally {
+            EditorCommonSettings.setLargeModelSize(size);
+        }
+        Assertions.assertTrue(LayoutUtils.attemptLayout(we));
+        Assertions.assertNotEquals(geometry, getGeometry(we));
         Framework.getInstance().closeWork(we);
     }
 

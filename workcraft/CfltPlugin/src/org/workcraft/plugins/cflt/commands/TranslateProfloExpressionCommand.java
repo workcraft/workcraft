@@ -84,14 +84,14 @@ public class TranslateProfloExpressionCommand implements Command {
         we.captureMemento();
         if (WorkspaceUtils.isApplicable(we, VisualPetri.class)) {
             if (ExpressionUtils.insertInterpretedGraph(expression, mode, Model.PETRI_NET, we)) {
-                LayoutUtils.attemptLayout(we);
+                LayoutUtils.attemptLayout(we.getModelEntry().getVisualModel(), false);
             } else {
                 we.cancelMemento();
             }
         }
         if (WorkspaceUtils.isApplicable(we, VisualStg.class)) {
             if (ExpressionUtils.insertInterpretedGraph(expression, mode, Model.STG, we)) {
-                LayoutUtils.attemptLayout(we);
+                LayoutUtils.attemptLayout(we.getModelEntry().getVisualModel(), false);
             } else {
                 we.cancelMemento();
             }

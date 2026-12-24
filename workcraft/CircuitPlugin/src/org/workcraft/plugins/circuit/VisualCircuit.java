@@ -16,6 +16,7 @@ import org.workcraft.gui.properties.PropertyDescriptor;
 import org.workcraft.gui.tools.CommentGeneratorTool;
 import org.workcraft.gui.tools.Decorator;
 import org.workcraft.plugins.circuit.commands.CircuitLayoutCommand;
+import org.workcraft.plugins.circuit.commands.CircuitLayoutPlacementCommand;
 import org.workcraft.plugins.circuit.routing.RouterClient;
 import org.workcraft.plugins.circuit.routing.RouterVisualiser;
 import org.workcraft.plugins.circuit.routing.impl.Router;
@@ -381,6 +382,12 @@ public class VisualCircuit extends AbstractVisualModel {
     @Override
     public AbstractLayoutCommand getBestLayouter() {
         return new CircuitLayoutCommand();
+    }
+
+    @Override
+    public AbstractLayoutCommand getFallbackLayouter() {
+        // Routing of wires is the slow part of circuit layout
+        return new CircuitLayoutPlacementCommand();
     }
 
     @Override
