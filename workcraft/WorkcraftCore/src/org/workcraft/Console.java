@@ -231,7 +231,10 @@ public class Console {
                 }
             });
         } catch (InterruptedException | InvocationTargetException e) {
-            System.err.println(e.getMessage());
+            LogUtils.logError("Cannot exit Workcraft, see the 'Problems' tab for details");
+            e.printStackTrace();
+            // Otherwise the exit would be tried again at once, and fail in an endless loop
+            Framework.getInstance().abortShutdown();
         }
     }
 
