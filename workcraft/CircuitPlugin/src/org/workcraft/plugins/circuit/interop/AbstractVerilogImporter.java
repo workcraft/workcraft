@@ -137,14 +137,19 @@ public abstract class AbstractVerilogImporter implements Importer {
     }
 
     private ModelEntry createCircuitModelEntryWithHierarchyGui(Collection<VerilogModule> verilogModules,
-            VerilogModule topVerilogModule) throws OperationCancelledException, DeserialisationException {
+            VerilogModule suggestedTopModule) throws OperationCancelledException, DeserialisationException {
 
         MainWindow mainWindow = Framework.getInstance().getMainWindow();
-        ImportVerilogDialog dialog = new ImportVerilogDialog(mainWindow, Pair.of(verilogModules, topVerilogModule));
-        if (!dialog.reveal()) {
+        // Import may run in a task
+        ImportVerilogDialog dialog = GuiUtils.callOnEdt(() -> {
+            ImportVerilogDialog result = new ImportVerilogDialog(mainWindow, Pair.of(verilogModules, suggestedTopModule));
+            return result.reveal() ? result : null;
+        });
+
+        if (dialog == null) {
             throw new OperationCancelledException();
         }
-        topVerilogModule = dialog.getTopModule();
+        VerilogModule topVerilogModule = dialog.getTopModule();
         File dir = dialog.getDirectory();
         Set<VerilogModule> instantiatedModules = VerilogUtils.getInstantiatedModules(topVerilogModule, verilogModules);
         moduleToFileNameMap = dialog.getModuleToFileNameMap();
@@ -164,6 +169,10 @@ public abstract class AbstractVerilogImporter implements Importer {
                     ? "\n\nOverwrite this file and proceed with import?"
                     : "\n\nOverwrite these files and proceed with import?";
 
+            if (hasUnsavedWork(existingSaveFilePaths)) {
+                question = "\n\nUnsaved changes in open works of these files will be lost." + question;
+            }
+
             String shortMessage = TextUtils.getHeadAndTail(message.toString(), 10, 0);
             if (!DialogUtils.showConfirm(shortMessage, question, TITLE,
                     false, JOptionPane.WARNING_MESSAGE, false)) {
@@ -171,12 +180,7 @@ public abstract class AbstractVerilogImporter implements Importer {
                 throw new OperationCancelledException();
             }
         }
-        Circuit topCircuit = createCircuitHierarchy(topVerilogModule, instantiatedModules, dir);
-        ModelEntry me = new ModelEntry(new CircuitDescriptor(), topCircuit);
-        if (moduleToFileNameMap != null) {
-            me.setDesiredName(moduleToFileNameMap.get(topVerilogModule));
-        }
-        return me;
+        return createCircuitHierarchy(topVerilogModule, instantiatedModules, dir);
     }
 
     private ModelEntry createCircuitModelEntryWithHierarchyAuto(Collection<VerilogModule> verilogModules,
@@ -197,12 +201,17 @@ public abstract class AbstractVerilogImporter implements Importer {
 
             LogUtils.logWarning(msg);
         }
-        Circuit topCircuit = createCircuitHierarchy(topVerilogModule, instantiatedModules, dir);
-        ModelEntry me = new ModelEntry(new CircuitDescriptor(), topCircuit);
-        if (moduleToFileNameMap != null) {
-            me.setDesiredName(moduleToFileNameMap.get(topVerilogModule));
+        return createCircuitHierarchy(topVerilogModule, instantiatedModules, dir);
+    }
+
+    private boolean hasUnsavedWork(Collection<String> filePaths) {
+        for (String filePath : filePaths) {
+            WorkspaceEntry we = Framework.getInstance().getWorkspace().getWork(new File(filePath));
+            if ((we != null) && we.isChanged()) {
+                return true;
+            }
         }
-        return me;
+        return false;
     }
 
     private Collection<String> getExistingSaveFilePaths(Set<VerilogModule> instantiatedModules, File dir) {
@@ -217,36 +226,22 @@ public abstract class AbstractVerilogImporter implements Importer {
         return result;
     }
 
-    private Circuit createCircuitHierarchy(VerilogModule topVerilogModule, Collection<VerilogModule> instantiatedModules,
-            File dir) throws DeserialisationException {
+    private ModelEntry createCircuitHierarchy(VerilogModule topVerilogModule,
+            Collection<VerilogModule> instantiatedModules, File dir) throws DeserialisationException {
 
-        Circuit circuit = createCircuit(topVerilogModule, Collections.emptySet(), instantiatedModules);
-
-        Map<Circuit, String> circuitFileNames = new HashMap<>();
+        Circuit topCircuit = createCircuit(topVerilogModule, Collections.emptySet(), instantiatedModules);
+        adjustModuleRefinements(topCircuit, dir);
+        ModelEntry me = new ModelEntry(new CircuitDescriptor(), topCircuit);
+        me.setDesiredName(moduleToFileNameMap.get(topVerilogModule));
         for (VerilogModule verilogModule : instantiatedModules) {
-            Circuit instantiatedCircuit = createCircuit(verilogModule, Collections.emptySet(), instantiatedModules);
-            if (moduleToFileNameMap != null) {
-                circuitFileNames.put(instantiatedCircuit, moduleToFileNameMap.get(verilogModule));
-            }
+            Circuit circuit = createCircuit(verilogModule, Collections.emptySet(), instantiatedModules);
+            File file = FileUtils.getFileByAbsoluteOrRelativePath(moduleToFileNameMap.get(verilogModule), dir);
+            me.addDependency(file, new ModelEntry(new CircuitDescriptor(), circuit));
         }
-        adjustModuleRefinements(circuit, circuitFileNames, dir);
-        return circuit;
+        return me;
     }
 
-    private void adjustModuleRefinements(Circuit topCircuit, Map<Circuit, String> circuitFileNames, File dir) {
-        Framework framework = Framework.getInstance();
-        for (Circuit circuit : circuitFileNames.keySet()) {
-            ModelEntry me = new ModelEntry(new CircuitDescriptor(), circuit);
-            WorkspaceEntry we = framework.createWork(me, circuit.getTitle());
-            String fileName = circuitFileNames.get(circuit);
-            try {
-                File file = FileUtils.getFileByAbsoluteOrRelativePath(fileName, dir);
-                framework.saveWork(we, file);
-            } catch (SerialisationException e) {
-                LogUtils.logError("Cannot save module '" + circuit.getTitle() + "' to file '" + fileName + "': "
-                        + e.getMessage());
-            }
-        }
+    private void adjustModuleRefinements(Circuit topCircuit, File dir) {
         String base = FileUtils.getFullPath(dir);
         for (FunctionComponent component : topCircuit.getFunctionComponents()) {
             FileReference refinement = component.getRefinement();

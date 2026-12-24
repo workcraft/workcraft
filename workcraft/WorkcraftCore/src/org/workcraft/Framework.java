@@ -620,13 +620,20 @@ public final class Framework {
             // Attempt automatic layout only if the model entry changed (because of creating visual layer)
             if ((me == we.getModelEntry()) || LayoutUtils.attemptLayout(we)) {
                 openWorkEditor(we);
+            } else {
+                logWithoutEditor(we);
             }
         }
         we.setChanged(changed);
         return we;
     }
 
-    private ModelEntry createVisualIfAbsent(ModelEntry me) {
+    public void logWithoutEditor(WorkspaceEntry we) {
+        LogUtils.logInfo("Model '" + we.getFileName() + "' is loaded without editor; "
+                + "use its context menu in the Workspace panel to run commands");
+    }
+
+    public ModelEntry createVisualIfAbsent(ModelEntry me) {
         ModelEntry result = me;
         VisualModel visualModel = me.getVisualModel();
         if (visualModel != null) {
@@ -838,6 +845,7 @@ public final class Framework {
                 throw new DeserialisationException("Cannot identify appropriate importer for file '" + file.getAbsolutePath() + "'");
             }
             ModelEntry me = importer.importFromFile(file, serialisedUserData);
+            saveDependencies(me);
             Path<String> path = getWorkspace().createWorkPath(Path.empty(), me.getDesiredName());
             WorkspaceEntry we = createWork(me, path, true, false);
             updateJavaScript(we);
@@ -846,6 +854,38 @@ public final class Framework {
             // Operation cancelled by the user
         }
         return null;
+    }
+
+    /**
+     * Saves the dependencies of the model (see ModelEntry.getDependencies) in their files, without opening them. If a
+     * work of an overwritten file is loaded, then it is replaced, as saving it later would undo the change.
+     */
+    public void saveDependencies(ModelEntry me) {
+        for (Entry<File, ModelEntry> entry : me.getDependencies().entrySet()) {
+            File file = entry.getKey();
+            try {
+                WorkUtils.saveModel(prepareDependency(entry.getValue()), Collections.emptyList(), file);
+                LogUtils.logInfo("Imported module is saved to file '" + file.getPath() + "'");
+                WorkspaceEntry oldWe = getWorkspace().getWork(file);
+                if (oldWe != null) {
+                    boolean open = (mainWindow != null) && mainWindow.hasEditor(oldWe);
+                    closeWork(oldWe);
+                    loadWork(file, open);
+                }
+            } catch (SerialisationException | DeserialisationException e) {
+                LogUtils.logError("Cannot save module to file '" + file.getPath() + "': " + e.getMessage());
+            }
+        }
+        // Otherwise the open work would keep these models in memory
+        me.clearDependencies();
+    }
+
+    private ModelEntry prepareDependency(ModelEntry me) {
+        ModelEntry result = createVisualIfAbsent(me);
+        if ((result != me) && isInGuiMode() && EditorCommonSettings.getOpenNonvisual()) {
+            LayoutUtils.attemptLayout(result.getVisualModel(), false);
+        }
+        return result;
     }
 
     /**

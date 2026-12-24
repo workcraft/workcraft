@@ -4,6 +4,7 @@ import org.workcraft.gui.tasks.TaskControl;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
@@ -29,6 +30,11 @@ final class OperationCancelDialog<T> extends JDialog implements ProgressMonitor<
                 taskControl.cancel();
             }
         });
+
+        getRootPane().registerKeyboardAction(event -> taskControl.cancel(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+
         doLayout();
     }
 

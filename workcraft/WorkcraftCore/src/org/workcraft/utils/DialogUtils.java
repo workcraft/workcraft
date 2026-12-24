@@ -11,6 +11,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.io.File;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -179,36 +180,36 @@ public class DialogUtils {
     }
 
     public static int showYesNoCancel(String message, String title, int defaultChoice, int messageType) {
-        int result = JOptionPane.CANCEL_OPTION;
+        // The option constants of JOptionPane are the positions of these buttons
+        return showChoice(message, title, defaultChoice, messageType,
+                YES_BUTTON_LABEL, NO_BUTTON_LABEL, CANCEL_BUTTON_LABEL);
+    }
+
+    /**
+     * Asks to choose one of the buttons, whose labels must start with different letters (used as shortcut keys).
+     *
+     * @return index of the chosen button; the last one if the dialog is closed or there is no GUI
+     */
+    public static int showChoice(String message, String title, int defaultChoice, int messageType, String... labels) {
+        int result = labels.length - 1;
         Framework framework = Framework.getInstance();
         if (isInteractive(framework)) {
-            JButton yesButton = new JButton();
-            JButton noButton = new JButton();
-            JButton cancelButton = new JButton();
-
-            JButton[] options = {yesButton, noButton, cancelButton};
-            JButton defaultOption = cancelButton;
-            if (defaultChoice == JOptionPane.YES_OPTION) {
-                defaultOption = yesButton;
-            } else if (defaultChoice == JOptionPane.NO_OPTION) {
-                defaultOption = noButton;
-            }
-            JOptionPane pane = new JOptionPane(message, messageType, JOptionPane.YES_NO_CANCEL_OPTION,
-                    null, options, defaultOption);
+            JButton[] buttons = new JButton[labels.length];
+            Arrays.setAll(buttons, i -> new JButton());
+            JOptionPane pane = new JOptionPane(message, messageType, JOptionPane.DEFAULT_OPTION,
+                    null, buttons, buttons[defaultChoice]);
 
             JDialog dialog = pane.createDialog(framework.getMainWindow(), title);
             dialog.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
-            setupDialogPaneButton(dialog, pane, yesButton, YES_BUTTON_LABEL);
-            setupDialogPaneButton(dialog, pane, noButton, NO_BUTTON_LABEL);
-            setupDialogPaneButton(dialog, pane, cancelButton, CANCEL_BUTTON_LABEL);
-
+            for (int i = 0; i < labels.length; i++) {
+                setupDialogPaneButton(dialog, pane, buttons[i], labels[i]);
+            }
             dialog.pack();
             dialog.setVisible(true);
             dialog.dispose();
-            if (pane.getValue() == yesButton) {
-                result = JOptionPane.YES_OPTION;
-            } else if (pane.getValue() == noButton) {
-                result = JOptionPane.NO_OPTION;
+            int index = Arrays.asList(buttons).indexOf(pane.getValue());
+            if (index >= 0) {
+                result = index;
             }
         }
         return result;

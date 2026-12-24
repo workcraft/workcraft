@@ -34,7 +34,7 @@ public class DotLayoutCommand extends AbstractLayoutCommand {
     }
 
     @Override
-    public void layout(VisualModel model) {
+    public boolean layout(VisualModel model, ProgressMonitor<?> monitor) {
         String prefix = FileUtils.getTempPrefix(model.getTitle());
         File directory = FileUtils.createTempDirectory(prefix);
         try {
@@ -55,10 +55,11 @@ public class DotLayoutCommand extends AbstractLayoutCommand {
 
             Task<ExternalProcessOutput> task = new ExternalProcessTask(args, directory);
             TaskManager taskManager = Framework.getInstance().getTaskManager();
-            Result<? extends ExternalProcessOutput> res = taskManager.execute(task, "Laying out the graph...");
+            Result<? extends ExternalProcessOutput> res = taskManager.execute(task,
+                    "Laying out the graph...", new SubtaskMonitor<>(monitor));
 
             if (res.isCancel()) {
-                return;
+                return false;
             }
             if (res.isFailure()) {
                 throw new LayoutException("Failed to execute external process:\n" + res.getCause());
@@ -74,6 +75,7 @@ public class DotLayoutCommand extends AbstractLayoutCommand {
         } catch (IOException | SerialisationException e) {
             DialogUtils.showError(e.getMessage());
         }
+        return true;
     }
 
     private void saveGraph(VisualModel model, File file)

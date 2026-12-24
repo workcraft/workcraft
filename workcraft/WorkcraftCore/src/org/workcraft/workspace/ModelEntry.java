@@ -6,6 +6,9 @@ import org.workcraft.dom.math.MathModel;
 import org.workcraft.dom.visual.VisualModel;
 import org.workcraft.utils.TextUtils;
 
+import java.io.File;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 public class ModelEntry {
@@ -13,6 +16,7 @@ public class ModelEntry {
     private final Model<?, ?> model;
     private Stamp stamp;
     private String desiredName;
+    private final Map<File, ModelEntry> dependencies = new LinkedHashMap<>();
 
     public ModelEntry(ModelDescriptor descriptor, Model<?, ?> model) {
         this.descriptor = descriptor;
@@ -96,6 +100,21 @@ public class ModelEntry {
 
     public void setDesiredName(String desiredName) {
         this.desiredName = desiredName;
+    }
+
+    /**
+     * Models to save in the given files when a work of this one is created, e.g. modules of an imported circuit.
+     */
+    public Map<File, ModelEntry> getDependencies() {
+        return new LinkedHashMap<>(dependencies);
+    }
+
+    public void addDependency(File file, ModelEntry me) {
+        dependencies.put(file, me);
+    }
+
+    public void clearDependencies() {
+        dependencies.clear();
     }
 
 }

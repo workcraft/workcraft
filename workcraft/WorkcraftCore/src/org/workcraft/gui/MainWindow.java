@@ -42,7 +42,11 @@ import org.workcraft.interop.Format;
 import org.workcraft.interop.FormatFileFilter;
 import org.workcraft.interop.Importer;
 import org.workcraft.plugins.builtin.settings.EditorCommonSettings;
+import org.workcraft.tasks.BasicProgressMonitor;
 import org.workcraft.tasks.ExportTask;
+import org.workcraft.tasks.ImportOutput;
+import org.workcraft.tasks.ImportTask;
+import org.workcraft.tasks.Result;
 import org.workcraft.tasks.TaskManager;
 import org.workcraft.utils.*;
 import org.workcraft.workspace.FileFilters;
@@ -1285,31 +1289,34 @@ public class MainWindow extends JFrame {
         if (FileUtils.checkFileReadability(file, "File access error")
                 && FormatFileFilter.checkFileFormat(file, importer.getFormat())) {
 
-            Framework framework = Framework.getInstance();
-            // If context directory is undefined, then set it to that of imported file
-            if (framework.getImportContextDirectory() == null) {
-                framework.setImportContextDirectory(FileUtils.getFileDirectory(file));
-            }
-
-            try {
-                ModelEntry me = importer.importFromFile(file, null);
-                // Set model title, if empty
-                String title = me.getMathModel().getTitle();
-                if ((title == null) || title.isEmpty()) {
-                    title = FileUtils.getFileNameWithoutExtension(file);
-                    me.getMathModel().setTitle(title);
+            ImportTask importTask = new ImportTask(importer, file);
+            BasicProgressMonitor<ImportOutput> monitor = new BasicProgressMonitor<>() {
+                @Override
+                public void isFinished(Result<? extends ImportOutput> result) {
+                    super.isFinished(result);
+                    SwingUtilities.invokeLater(() -> finishImport(result, file));
                 }
-                // Create work with desired name set by the importer
-                framework.createWork(me, me.getDesiredName());
-                framework.setLastDirectory(FileUtils.getFileDirectory(file));
-            } catch (DeserialisationException e) {
-                DialogUtils.showError(e.getMessage());
-            } catch (OperationCancelledException ignored) {
-                // Operation cancelled by the user - restore last directory
-            } finally {
-                // Reset context directory for future imports
-                framework.setImportContextDirectory(null);
+            };
+
+            Framework.getInstance().getTaskManager().queue(importTask, "Importing " + file.getName(), monitor);
+        }
+    }
+
+    private void finishImport(Result<? extends ImportOutput> result, File file) {
+        if (result.isSuccess()) {
+            Framework framework = Framework.getInstance();
+            ModelEntry me = result.getPayload().modelEntry();
+            framework.saveDependencies(me);
+            // Create work with desired name set by the importer
+            Path<String> path = framework.getWorkspace().createWorkPath(Path.empty(), me.getDesiredName());
+            WorkspaceEntry we = framework.createWork(me, path, result.getPayload().toOpen(), true);
+            if (!result.getPayload().toOpen()) {
+                framework.logWithoutEditor(we);
             }
+            framework.setLastDirectory(FileUtils.getFileDirectory(file));
+        } else if (result.isFailure()) {
+            Throwable cause = result.getCause();
+            DialogUtils.showError(cause instanceof DeserialisationException ? cause.getMessage() : cause.toString());
         }
     }
 

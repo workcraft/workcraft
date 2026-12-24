@@ -1,6 +1,7 @@
 package org.workcraft.plugins.circuit.routing.impl;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * Main router class.
@@ -13,28 +14,36 @@ public class Router {
     private List<Route> routesFound = null;
     private CoordinatesRegistry coordPhase = null;
 
-    public void routeConnections(RouterTask routerTask) {
+    /**
+     * Routes the connections, checking for cancellation before each of them.
+     *
+     * @return false if cancelled, there is no routing result then
+     */
+    public boolean routeConnections(RouterTask routerTask, BooleanSupplier cancelRequested) {
         if (routerTask == null || routerTask.equals(this.routerTask)) {
-            return;
+            return true;
         }
         this.routerTask = routerTask;
-        routeConnectionsPhase1();
-        routeConnectionsPhase2();
+        routeConnectionsPhase1(cancelRequested);
+        if (routesFound != null) {
+            routeConnectionsPhase2(cancelRequested);
+        }
+        return routesFound != null;
     }
 
-    private void routeConnectionsPhase1() {
+    private void routeConnectionsPhase1(BooleanSupplier cancelRequested) {
         coordPhase = registryBuilder.buildPhase1Coordinates(routerTask);
         RouterCells routerCells = RouterCellsBuilder.buildRouterCells(coordPhase, routerTask);
         coordPhase.setRouterCells(routerCells);
-        routesFound = algorithm.route(routerTask, coordPhase, false);
+        routesFound = algorithm.routeOrNull(routerTask, coordPhase, false, cancelRequested);
     }
 
-    private void routeConnectionsPhase2() {
+    private void routeConnectionsPhase2(BooleanSupplier cancelRequested) {
         UsageCounter usageCounter = algorithm.getUsageCounter();
         coordPhase = registryBuilder.buildPhase2Coordinates(routerTask, coordPhase, usageCounter);
         RouterCells routerCells = RouterCellsBuilder.buildRouterCells(coordPhase, routerTask);
         coordPhase.setRouterCells(routerCells);
-        routesFound = algorithm.route(routerTask, coordPhase, true);
+        routesFound = algorithm.routeOrNull(routerTask, coordPhase, true, cancelRequested);
     }
 
     public RouterTask getObstacles() {

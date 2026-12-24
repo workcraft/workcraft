@@ -2,6 +2,7 @@ package org.workcraft.plugins.circuit.routing.impl;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import org.workcraft.plugins.circuit.CircuitLayoutSettings;
 import org.workcraft.plugins.circuit.routing.basic.CellState;
@@ -23,7 +24,12 @@ public abstract class AbstractRoutingAlgorithm {
     protected int width;
     protected int height;
 
-    public List<Route> route(RouterTask task, CoordinatesRegistry coordinates, boolean occupyCells) {
+    /**
+     * Routes the connections of the task, or returns null if cancelled.
+     */
+    public List<Route> routeOrNull(RouterTask task, CoordinatesRegistry coordinates, boolean occupyCells,
+            BooleanSupplier cancelRequested) {
+
         this.task = task;
         this.coordinates = coordinates;
 
@@ -35,6 +41,9 @@ public abstract class AbstractRoutingAlgorithm {
         List<List<IndexedPoint>> paths = new ArrayList<>();
 
         for (RouterConnection connection: task.getConnections()) {
+            if (cancelRequested.getAsBoolean()) {
+                return null;
+            }
             IndexedPoint sourcePoint = coordinates.getIndexedCoordinate(connection.getSource().getLocation());
             IndexedPoint destinationPoint = coordinates.getIndexedCoordinate(connection.getDestination().getLocation());
 
