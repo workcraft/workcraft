@@ -14,11 +14,20 @@ public class ExportTask implements Task<ExportOutput> {
     private final Exporter exporter;
     private final Model<?, ?> model;
     private final File file;
+    private final boolean cancellable;
 
     public ExportTask(Exporter exporter, Model<?, ?> model, File file) {
+        this(exporter, model, file, false);
+    }
+
+    /**
+     * Only a cancellable export returns a CANCEL result: some tasks with an export step treat it as a failure.
+     */
+    public ExportTask(Exporter exporter, Model<?, ?> model, File file, boolean cancellable) {
         this.exporter = exporter;
         this.model = model;
         this.file = file;
+        this.cancellable = cancellable;
     }
 
     @Override
@@ -44,8 +53,10 @@ public class ExportTask implements Task<ExportOutput> {
                     return new Result<>(nestedException);
                 }
             }
-            exporter.exportToFile(exportModel, file);
-            success = true;
+            success = exporter.exportToFile(exportModel, file, () -> cancellable && monitor.isCancelRequested());
+            if (!success) {
+                return Result.cancel();
+            }
         } catch (Throwable e) {
             return new Result<>(e);
         } finally {
