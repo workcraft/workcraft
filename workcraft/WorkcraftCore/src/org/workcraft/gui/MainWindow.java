@@ -1307,11 +1307,16 @@ public class MainWindow extends JFrame {
         try {
             file = DialogUtils.chooseValidSaveFileOrCancel(fc, format);
             Model<?, ?> model = we.getModelEntry().getModel();
-            ExportTask exportTask = new ExportTask(exporter, model, file);
+            ExportTask exportTask = new ExportTask(exporter, model, file, true);
             final TaskManager taskManager = Framework.getInstance().getTaskManager();
             String description = "Exporting " + format.getDescription();
             final TaskFailureNotifier monitor = new TaskFailureNotifier(description);
-            taskManager.queue(exportTask, description, monitor);
+            // Track the export as using the work, so the user is asked before an exit or close cancels it
+            taskManager.callForWork(we, () -> {
+                taskManager.queue(exportTask, description, monitor);
+                return null;
+            });
+
             Framework.getInstance().setLastDirectory(fc.getCurrentDirectory());
         } catch (OperationCancelledException ignored) {
             // Operation cancelled by the user
