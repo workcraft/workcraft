@@ -14,10 +14,11 @@ public class RandomLayoutCommand extends AbstractLayoutCommand {
     }
 
     @Override
-    public void layout(VisualModel model) {
+    public boolean layout(VisualModel model) {
         Point2D start = new Point2D.Double(RandomLayoutSettings.getStartX(), RandomLayoutSettings.getStartY());
         Point2D range = new Point2D.Double(RandomLayoutSettings.getRangeX(), RandomLayoutSettings.getRangeY());
         model.applyRandomLayout(start, range);
+        return true;
     }
 
 }

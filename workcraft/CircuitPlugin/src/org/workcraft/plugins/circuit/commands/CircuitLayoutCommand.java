@@ -1,5 +1,6 @@
 package org.workcraft.plugins.circuit.commands;
 
+import org.workcraft.Framework;
 import org.workcraft.commands.AbstractLayoutCommand;
 import org.workcraft.dom.Container;
 import org.workcraft.dom.Node;
@@ -9,6 +10,7 @@ import org.workcraft.dom.visual.connections.ControlPoint;
 import org.workcraft.dom.visual.connections.Polyline;
 import org.workcraft.dom.visual.connections.VisualConnection;
 import org.workcraft.exceptions.InvalidConnectionException;
+import org.workcraft.exceptions.LayoutException;
 import org.workcraft.plugins.builtin.commands.StraightenConnectionTransformationCommand;
 import org.workcraft.plugins.circuit.*;
 import org.workcraft.plugins.circuit.routing.RouterClient;
@@ -18,6 +20,8 @@ import org.workcraft.plugins.circuit.routing.impl.Router;
 import org.workcraft.plugins.circuit.routing.impl.RouterTask;
 import org.workcraft.plugins.circuit.utils.CircuitUtils;
 import org.workcraft.plugins.circuit.utils.StructureUtils;
+import org.workcraft.tasks.Result;
+import org.workcraft.tasks.Task;
 import org.workcraft.utils.Hierarchy;
 import org.workcraft.utils.WorkspaceUtils;
 import org.workcraft.workspace.WorkspaceEntry;
@@ -46,7 +50,7 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
     }
 
     @Override
-    public void layout(VisualModel model) {
+    public boolean layout(VisualModel model) {
         if (model instanceof VisualCircuit circuit) {
             if (!skipLayoutPlacement()) {
                 setContactOrientation(circuit);
@@ -58,16 +62,17 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
                 alignReplicas(circuit);
             }
             prepareConnections(circuit);
-            if (!skipLayoutRouting()) {
-                routeWires(circuit);
-            } else {
+            if (skipLayoutRouting()) {
                 routeSelfLoops(circuit);
+            } else if (!routeWires(circuit)) {
+                return false;
             }
             // First filter, then align, and finally merge
             filterConnections(circuit);
             alignControlPoints(circuit);
             mergeConnections(circuit);
         }
+        return true;
     }
 
     public boolean skipLayoutPlacement() {
@@ -364,11 +369,21 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
         }
     }
 
-    private void routeWires(VisualCircuit circuit) {
+    private boolean routeWires(VisualCircuit circuit) {
         Router router = new Router();
         RouterClient routingClient = new RouterClient();
         RouterTask routerTask = routingClient.registerObstacles(circuit);
-        router.routeConnections(routerTask);
+        // Only the slow search for routes is a task: it does not access the circuit, which may be on display
+        Task<Void> task = monitor -> router.routeConnections(routerTask, monitor::isCancelRequested)
+                ? Result.success() : Result.cancel();
+
+        Result<?> result = Framework.getInstance().getTaskManager().execute(task, "Routing circuit wires...");
+        if (result.isCancel()) {
+            return false;
+        }
+        if (result.isFailure()) {
+            throw new LayoutException("Failed to route circuit wires:\n" + result.getCause());
+        }
         for (Route route: router.getRoutingResult()) {
             VisualContact srcContact = routingClient.getContact(route.source);
             VisualContact dstContact = routingClient.getContact(route.destination);
@@ -381,6 +396,7 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
                 ConnectionHelper.addControlPoints(connection, locationsInRootSpace);
             }
         }
+        return true;
     }
 
     private void filterConnections(VisualCircuit circuit) {

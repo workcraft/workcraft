@@ -373,7 +373,7 @@ public class VisualCircuit extends AbstractVisualModel {
             RouterClient routerClient = new RouterClient();
             RouterTask routerTask = routerClient.registerObstacles(this);
             Router router = new Router();
-            router.routeConnections(routerTask);
+            router.routeConnections(routerTask, () -> false);
             RouterVisualiser.drawEverything(router, g);
         }
     }

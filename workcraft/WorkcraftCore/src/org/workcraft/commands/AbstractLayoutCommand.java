@@ -28,9 +28,18 @@ public abstract class AbstractLayoutCommand implements ScriptableCommand<Void> {
 
     @Override
     public final Void execute(WorkspaceEntry we) {
-        we.saveMemento();
+        we.captureMemento();
         VisualModel model = WorkspaceUtils.getAs(we, VisualModel.class);
-        layout(model);
+        boolean finished = false;
+        try {
+            finished = layout(model);
+        } finally {
+            if (finished) {
+                we.saveMemento();
+            } else {
+                we.cancelMemento();
+            }
+        }
         final Framework framework = Framework.getInstance();
         if (framework.isInGuiMode()) {
             framework.getMainWindow().getCurrentEditor().zoomFit();
@@ -38,6 +47,11 @@ public abstract class AbstractLayoutCommand implements ScriptableCommand<Void> {
         return null;
     }
 
-    public abstract void layout(VisualModel model);
+    /**
+     * Lays out the model.
+     *
+     * @return false if cancelled by the user, possibly with the model partly changed
+     */
+    public abstract boolean layout(VisualModel model);
 
 }
