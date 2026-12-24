@@ -53,10 +53,13 @@ class ImportHierarchyTests {
         File workingDirectory = framework.getWorkingDirectory();
         File tmpDirectory = FileUtils.createTempDirectory(FileUtils.getTempPrefix(fileName));
 
+        int workCount = framework.getWorkspace().getWorks().size();
         framework.setWorkingDirectory(tmpDirectory);
         WorkspaceEntry we = framework.importWork(vFile, topModuleName);
         framework.setWorkingDirectory(workingDirectory);
         Assertions.assertNotNull(we);
+        // Only the top module is loaded
+        Assertions.assertEquals(workCount + 1, framework.getWorkspace().getWorks().size());
 
         String expTopFileName = CircuitSettings.getModuleFileName(topModuleName, !expectedFileNames.isEmpty());
         String topFileName = we.getFileName();

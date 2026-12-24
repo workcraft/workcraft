@@ -2,6 +2,8 @@ package org.workcraft.commands;
 
 import org.workcraft.Framework;
 import org.workcraft.dom.visual.VisualModel;
+import org.workcraft.tasks.BasicProgressMonitor;
+import org.workcraft.tasks.ProgressMonitor;
 import org.workcraft.utils.WorkspaceUtils;
 import org.workcraft.workspace.WorkspaceEntry;
 
@@ -47,11 +49,16 @@ public abstract class AbstractLayoutCommand implements ScriptableCommand<Void> {
         return null;
     }
 
+    public final boolean layout(VisualModel model) {
+        return layout(model, new BasicProgressMonitor<>());
+    }
+
     /**
      * Lays out the model.
      *
+     * @param monitor monitor of the task the layout is a part of, whose cancellation also cancels the layout
      * @return false if cancelled by the user, possibly with the model partly changed
      */
-    public abstract boolean layout(VisualModel model);
+    public abstract boolean layout(VisualModel model, ProgressMonitor<?> monitor);
 
 }

@@ -5,11 +5,14 @@ import org.workcraft.dom.visual.VisualComponent;
 import org.workcraft.dom.visual.VisualModel;
 import org.workcraft.dom.visual.VisualNode;
 import org.workcraft.exceptions.LayoutException;
+import org.workcraft.exceptions.OperationCancelledException;
 import org.workcraft.observation.ModelModifiedEvent;
 import org.workcraft.observation.StateObserver;
 import org.workcraft.plugins.builtin.commands.DotLayoutCommand;
 import org.workcraft.plugins.builtin.commands.RandomLayoutCommand;
 import org.workcraft.plugins.builtin.settings.EditorCommonSettings;
+import org.workcraft.tasks.BasicProgressMonitor;
+import org.workcraft.tasks.ProgressMonitor;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import javax.swing.*;
@@ -41,7 +44,20 @@ public final class LayoutUtils {
     public static boolean attemptLayout(VisualModel visualModel, boolean toOpen) {
         int answer = askLayout(visualModel, toOpen);
         if (answer != NO_LAYOUT) {
-            layout(visualModel, answer == FULL_LAYOUT);
+            layout(visualModel, answer == FULL_LAYOUT, new BasicProgressMonitor<>());
+        }
+        return answer != NO_LAYOUT;
+    }
+
+    /**
+     * As attemptLayout, but as a part of the task with the given monitor.
+     */
+    public static boolean attemptLayoutOrCancel(VisualModel visualModel, boolean toOpen, ProgressMonitor<?> monitor)
+            throws OperationCancelledException {
+
+        int answer = askLayout(visualModel, toOpen);
+        if ((answer != NO_LAYOUT) && !layout(visualModel, answer == FULL_LAYOUT, monitor)) {
+            throw new OperationCancelledException();
         }
         return answer != NO_LAYOUT;
     }
@@ -59,7 +75,7 @@ public final class LayoutUtils {
                 "Full layout", "Quick layout", toOpen ? "Without editor" : "No layout");
     }
 
-    private static void layout(VisualModel visualModel, boolean useBestLayouter) {
+    private static boolean layout(VisualModel visualModel, boolean useBestLayouter, ProgressMonitor<?> monitor) {
         // FIXME: Send notification to components, so their dimensions are updated before layout.
         for (VisualComponent component : Hierarchy.getDescendantsOfType(visualModel.getRoot(), VisualComponent.class)) {
             if (component instanceof StateObserver) {
@@ -74,9 +90,9 @@ public final class LayoutUtils {
             layoutCommand = new DotLayoutCommand();
         }
         try {
-            layoutCommand.layout(visualModel);
+            return layoutCommand.layout(visualModel, monitor);
         } catch (LayoutException e) {
-            new RandomLayoutCommand().layout(visualModel);
+            return new RandomLayoutCommand().layout(visualModel, monitor);
         }
     }
 

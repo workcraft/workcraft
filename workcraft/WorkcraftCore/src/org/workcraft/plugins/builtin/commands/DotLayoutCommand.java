@@ -34,7 +34,7 @@ public class DotLayoutCommand extends AbstractLayoutCommand {
     }
 
     @Override
-    public boolean layout(VisualModel model) {
+    public boolean layout(VisualModel model, ProgressMonitor<?> monitor) {
         String prefix = FileUtils.getTempPrefix(model.getTitle());
         File directory = FileUtils.createTempDirectory(prefix);
         try {
@@ -55,7 +55,8 @@ public class DotLayoutCommand extends AbstractLayoutCommand {
 
             Task<ExternalProcessOutput> task = new ExternalProcessTask(args, directory);
             TaskManager taskManager = Framework.getInstance().getTaskManager();
-            Result<? extends ExternalProcessOutput> res = taskManager.execute(task, "Laying out the graph...");
+            Result<? extends ExternalProcessOutput> res = taskManager.execute(task,
+                    "Laying out the graph...", new SubtaskMonitor<>(monitor));
 
             if (res.isCancel()) {
                 return false;

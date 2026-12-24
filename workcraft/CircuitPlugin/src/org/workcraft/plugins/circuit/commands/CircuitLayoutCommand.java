@@ -20,7 +20,9 @@ import org.workcraft.plugins.circuit.routing.impl.Router;
 import org.workcraft.plugins.circuit.routing.impl.RouterTask;
 import org.workcraft.plugins.circuit.utils.CircuitUtils;
 import org.workcraft.plugins.circuit.utils.StructureUtils;
+import org.workcraft.tasks.ProgressMonitor;
 import org.workcraft.tasks.Result;
+import org.workcraft.tasks.SubtaskMonitor;
 import org.workcraft.tasks.Task;
 import org.workcraft.utils.Hierarchy;
 import org.workcraft.utils.WorkspaceUtils;
@@ -50,7 +52,7 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
     }
 
     @Override
-    public boolean layout(VisualModel model) {
+    public boolean layout(VisualModel model, ProgressMonitor<?> monitor) {
         if (model instanceof VisualCircuit circuit) {
             if (!skipLayoutPlacement()) {
                 setContactOrientation(circuit);
@@ -64,7 +66,7 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
             prepareConnections(circuit);
             if (skipLayoutRouting()) {
                 routeSelfLoops(circuit);
-            } else if (!routeWires(circuit)) {
+            } else if (!routeWires(circuit, monitor)) {
                 return false;
             }
             // First filter, then align, and finally merge
@@ -369,7 +371,7 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
         }
     }
 
-    private boolean routeWires(VisualCircuit circuit) {
+    private boolean routeWires(VisualCircuit circuit, ProgressMonitor<?> parentMonitor) {
         Router router = new Router();
         RouterClient routingClient = new RouterClient();
         RouterTask routerTask = routingClient.registerObstacles(circuit);
@@ -377,7 +379,9 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
         Task<Void> task = monitor -> router.routeConnections(routerTask, monitor::isCancelRequested)
                 ? Result.success() : Result.cancel();
 
-        Result<?> result = Framework.getInstance().getTaskManager().execute(task, "Routing circuit wires...");
+        Result<?> result = Framework.getInstance().getTaskManager().execute(task,
+                "Routing circuit wires...", new SubtaskMonitor<>(parentMonitor));
+
         if (result.isCancel()) {
             return false;
         }
