@@ -168,7 +168,7 @@ public final class CircuitUtils {
     }
 
     public static Set<Contact> findDriven(Circuit circuit, MathNode curNode, boolean transparentZeroDelayComponents) {
-        Set<Contact> result = new HashSet<>();
+        Set<Contact> result = new LinkedHashSet<>();
         HashSet<MathNode> visited = new HashSet<>();
         Queue<MathNode> queue = new ArrayDeque<>();
         if (curNode instanceof MathConnection) {
@@ -403,7 +403,7 @@ public final class CircuitUtils {
     }
 
     private static Set<VisualContact> getVisualContacts(final VisualCircuit visualCircuit, Collection<Contact> mathContacts) {
-        Set<VisualContact> result = new HashSet<>();
+        Set<VisualContact> result = new LinkedHashSet<>();
         for (Contact mathContact: mathContacts) {
             VisualContact visualContact = visualCircuit.getVisualComponent(mathContact, VisualContact.class);
             if (visualContact != null) {

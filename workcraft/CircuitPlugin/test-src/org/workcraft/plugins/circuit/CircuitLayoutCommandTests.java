@@ -3,6 +3,7 @@ package org.workcraft.plugins.circuit;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.ThrowingSupplier;
 import org.workcraft.Framework;
 import org.workcraft.dom.visual.VisualTransformableNode;
 import org.workcraft.dom.visual.connections.ControlPoint;
@@ -164,6 +165,62 @@ class CircuitLayoutCommandTests {
         Framework.getInstance().closeWork(we);
     }
 
+    @Test
+    void repeatedLayoutOfConnectedCircuitTest() throws Throwable {
+        checkRepeatedLayout(() -> loadCircuit("vme-tm.circuit.work"));
+    }
+
+    @Test
+    void repeatedLayoutOfCircuitWithJointsTest() throws Throwable {
+        checkRepeatedLayout(() -> {
+            VisualCircuit circuit = loadCircuit("charge-tm.circuit.work");
+            new CircuitLayoutCommand().layout(circuit);
+            return circuit;
+        });
+    }
+
+    @Test
+    void repeatedLayoutOfUnconnectedComponentsTest() throws Throwable {
+        checkRepeatedLayout(() -> {
+            VisualCircuit circuit = new VisualCircuit(new Circuit());
+            for (int i = 0; i < 8; i++) {
+                circuit.createFunctionComponent(null);
+            }
+            return circuit;
+        });
+    }
+
+    @Test
+    void repeatedLayoutOfHighFanoutTest() throws Throwable {
+        checkRepeatedLayout(() -> {
+            VisualCircuit circuit = new VisualCircuit(new Circuit());
+            VisualContact driver = circuit.getOrCreatePort("in", Contact.IOType.INPUT);
+            for (int i = 0; i < 8; i++) {
+                VisualFunctionComponent component = circuit.createFunctionComponent(null);
+                circuit.connect(driver, component.createContact(Contact.IOType.INPUT));
+            }
+            return circuit;
+        });
+    }
+
+    private static void checkRepeatedLayout(ThrowingSupplier<VisualCircuit> supplier) throws Throwable {
+        // New nodes have other identity hash codes, the same as in another run
+        Set<List<String>> results = new HashSet<>();
+        for (int i = 0; i < 10; i++) {
+            VisualCircuit circuit = supplier.get();
+            new CircuitLayoutCommand().layout(circuit);
+            results.add(getOrderedGeometry(circuit));
+        }
+        Assertions.assertEquals(1, results.size());
+    }
+
+    private VisualCircuit loadCircuit(String fileName) throws DeserialisationException {
+        WorkspaceEntry we = loadWork(fileName);
+        VisualCircuit circuit = WorkspaceUtils.getAs(we, VisualCircuit.class);
+        Framework.getInstance().closeWork(we);
+        return circuit;
+    }
+
     private static void runWithCancelCheck(BooleanSupplier cancelCheck, Runnable action) {
         TaskMonitor observer = new TaskMonitor() {
             @Override
@@ -187,7 +244,11 @@ class CircuitLayoutCommandTests {
     }
 
     private WorkspaceEntry loadVmeTm() throws DeserialisationException {
-        String workName = PackageUtils.getPackagePath(getClass(), "vme-tm.circuit.work");
+        return loadWork("vme-tm.circuit.work");
+    }
+
+    private WorkspaceEntry loadWork(String fileName) throws DeserialisationException {
+        String workName = PackageUtils.getPackagePath(getClass(), fileName);
         return Framework.getInstance().loadWork(ClassLoader.getSystemClassLoader().getResource(workName).getFile());
     }
 
@@ -197,14 +258,18 @@ class CircuitLayoutCommandTests {
     }
 
     private static List<String> getGeometry(WorkspaceEntry we) {
-        VisualCircuit circuit = WorkspaceUtils.getAs(we, VisualCircuit.class);
+        List<String> result = getOrderedGeometry(WorkspaceUtils.getAs(we, VisualCircuit.class));
+        Collections.sort(result);
+        return result;
+    }
+
+    private static List<String> getOrderedGeometry(VisualCircuit circuit) {
         List<String> result = new ArrayList<>();
         for (VisualTransformableNode node
                 : Hierarchy.getDescendantsOfType(circuit.getRoot(), VisualTransformableNode.class)) {
 
             result.add(node.getClass().getSimpleName() + ' ' + node.getPosition());
         }
-        Collections.sort(result);
         return result;
     }
 

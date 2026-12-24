@@ -148,14 +148,14 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
     private LinkedList<HashSet<VisualComponent>> rankComponents(VisualCircuit model) {
         LinkedList<HashSet<VisualComponent>> result = new LinkedList<>();
 
-        HashSet<VisualComponent> inputPorts = new HashSet<>();
+        HashSet<VisualComponent> inputPorts = new LinkedHashSet<>();
         for (VisualContact contact: Hierarchy.getDescendantsOfType(model.getRoot(), VisualContact.class)) {
             if (contact.isPort() && contact.isInput()) {
                 inputPorts.add(contact);
             }
         }
 
-        HashSet<VisualCircuitComponent> remainingComponents = new HashSet<>(Hierarchy.getDescendantsOfType(
+        HashSet<VisualCircuitComponent> remainingComponents = new LinkedHashSet<>(Hierarchy.getDescendantsOfType(
                 model.getRoot(), VisualCircuitComponent.class));
 
         HashSet<VisualComponent> currentLayer = inputPorts;
@@ -170,14 +170,14 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
             }
         }
         if (firstLayer == null) {
-            firstLayer = new HashSet<>();
+            firstLayer = new LinkedHashSet<>();
         }
         firstLayer.addAll(remainingComponents);
         if ((result.size() < 2) && !firstLayer.isEmpty()) {
             result.add(firstLayer);
         }
 
-        HashSet<VisualComponent> outputPorts = new HashSet<>();
+        HashSet<VisualComponent> outputPorts = new LinkedHashSet<>();
         for (VisualContact contact : Hierarchy.getDescendantsOfType(model.getRoot(), VisualContact.class)) {
             if (contact.isPort() && contact.isOutput()) {
                 outputPorts.add(contact);
@@ -188,7 +188,7 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
     }
 
     private HashSet<VisualComponent> getNextLayer(final VisualCircuit circuit, HashSet<VisualComponent> layer) {
-        HashSet<VisualComponent> result = new HashSet<>();
+        HashSet<VisualComponent> result = new LinkedHashSet<>();
         for (VisualComponent component: layer) {
             for (CircuitComponent succComponent : StructureUtils.getPostsetComponents(
                     circuit.getMathModel(), component.getReferencedComponent())) {
@@ -202,7 +202,7 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
     private LinkedList<HashSet<VisualComponent>> filterBasicGates(VisualCircuit circuit, LinkedList<HashSet<VisualComponent>> layers) {
         LinkedList<HashSet<VisualComponent>> result = new LinkedList<>();
         for (HashSet<VisualComponent> layer: layers) {
-            HashSet<VisualComponent> filteredLayer = new HashSet<>();
+            HashSet<VisualComponent> filteredLayer = new LinkedHashSet<>();
             for (VisualComponent component: layer) {
                 if (component instanceof VisualContact) {
                     filteredLayer.add(component);
@@ -539,7 +539,7 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
     }
 
     private void mergeJoints(VisualCircuit circuit, VisualJoint j1, VisualJoint j2) {
-        Set<VisualConnection> connections = new HashSet<>();
+        Set<VisualConnection> connections = new LinkedHashSet<>();
         for (VisualConnection connection : circuit.getConnections(j1)) {
             if ((connection != null) && (connection.getFirst() == j1)) {
                 connections.add(connection);
