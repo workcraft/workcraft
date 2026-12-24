@@ -30,7 +30,6 @@ public class ShuttersTask implements Task<ShuttersOutput>, ExternalProcessListen
 
         // Error handling
         if (args.get(0).contains("ERROR")) {
-            we.cancelMemento();
             return Result.failure(new ShuttersOutput(args.get(1), args.get(2)));
         }
 
@@ -41,7 +40,6 @@ public class ShuttersTask implements Task<ShuttersOutput>, ExternalProcessListen
 
         // Handling the result
         if (result.isCancel()) {
-            we.cancelMemento();
             return Result.cancel();
         }
 
@@ -52,7 +50,6 @@ public class ShuttersTask implements Task<ShuttersOutput>, ExternalProcessListen
             return Result.success(shuttersOutput);
         }
 
-        we.cancelMemento();
         return Result.failure(shuttersOutput);
     }
 
