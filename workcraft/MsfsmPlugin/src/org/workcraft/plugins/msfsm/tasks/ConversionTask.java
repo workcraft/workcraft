@@ -68,25 +68,21 @@ public class ConversionTask implements Task<ConversionOutput>, ExternalProcessLi
         SubtaskMonitor<ExternalProcessOutput> subtaskMonitor = new SubtaskMonitor<>(monitor);
         Result<? extends ExternalProcessOutput> result = task.run(subtaskMonitor);
 
-        try {
-            ExternalProcessOutput output = result.getPayload();
-            if (result.isSuccess() && (output != null)) {
-                if (output.getReturnCode() == 0) {
-                    String ext = SgFormat.getInstance().getExtension();
-                    File[] files = directory.listFiles(file -> file.getName().endsWith(ext));
-                    return Result.success(new ConversionOutput(output, files));
-                }
-                return Result.failure(new ConversionOutput(output, null));
+        ExternalProcessOutput output = result.getPayload();
+        if (result.isSuccess() && (output != null)) {
+            if (output.getReturnCode() == 0) {
+                String ext = SgFormat.getInstance().getExtension();
+                File[] files = directory.listFiles(file -> file.getName().endsWith(ext));
+                return Result.success(new ConversionOutput(output, files));
             }
-
-            if (result.isCancel()) {
-                return Result.cancel();
-            }
-
-            return Result.exception(result.getCause());
-        } finally {
-            we.cancelMemento();
+            return Result.failure(new ConversionOutput(output, null));
         }
+
+        if (result.isCancel()) {
+            return Result.cancel();
+        }
+
+        return Result.exception(result.getCause());
     }
 
     private File getScriptFile(String[] script, File directory) {

@@ -70,7 +70,7 @@ public class ExtractWindowsCommand implements Command {
         scriptFile = writeScript(dir, scriptFileName, sgFile.getAbsolutePath(), we.getTitle());
 
         // calling ltscat
-        final LtscatTask ltscatTask = new LtscatTask(we, scriptFile);
+        final LtscatTask ltscatTask = new LtscatTask(scriptFile);
         final LtscatResultHandler ltscatResult = new LtscatResultHandler(we, dir);
         final TaskManager taskManager = framework.getTaskManager();
         taskManager.queue(ltscatTask, "Ltscat - process windows", ltscatResult);
