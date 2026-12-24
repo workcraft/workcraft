@@ -18,7 +18,6 @@ public class CircuitLayoutSettings extends AbstractLayoutSettings {
     private static final String keyMarginObstacle = prefix + ".marginObstacle";
     private static final String keyMarginObstacleBusy = prefix + ".marginObstacleBusy";
     private static final String keyChannelWidth = prefix + ".channelWidth";
-    private static final String keySnappingMajor = prefix + ".snappingMajor";
     private static final String keySnappingMinor = prefix + ".snappingMinor";
     private static final String keyDebugRouting = prefix + ".debugRouting";
 
@@ -27,8 +26,8 @@ public class CircuitLayoutSettings extends AbstractLayoutSettings {
     private static final double defaultMarginObstacle = 1.0;
     private static final double defaultMarginObstacleBusy = 0.2;
     private static final double defaultChannelWidth = 0.2;
-    private static final double defaultSnappingMajor = 1.0;
     private static final double defaultSnappingMinor = 0.5;
+    private static final double minSnappingMinor = 0.1;
     private static final boolean defaultDebugRouting = false;
 
     private static double spacingHorizontal = defaultSpacingHorizontal;
@@ -36,7 +35,6 @@ public class CircuitLayoutSettings extends AbstractLayoutSettings {
     private static double marginObstacle = defaultMarginObstacle;
     private static double marginObstacleBusy = defaultMarginObstacleBusy;
     private static double channelWidth = defaultChannelWidth;
-    private static double snappingMajor = defaultSnappingMajor;
     private static double snappingMinor = defaultSnappingMinor;
     private static boolean debugRouting = defaultDebugRouting;
 
@@ -52,7 +50,7 @@ public class CircuitLayoutSettings extends AbstractLayoutSettings {
                 CircuitLayoutSettings::getSpacingVertical));
 
         properties.add(new PropertyDeclaration<>(Double.class,
-                "Routing preferred margin to bypass obstacles",
+                "Placement margin between components and wires",
                 CircuitLayoutSettings::setMarginObstacle,
                 CircuitLayoutSettings::getMarginObstacle));
 
@@ -67,12 +65,7 @@ public class CircuitLayoutSettings extends AbstractLayoutSettings {
                 CircuitLayoutSettings::getChannelWidth));
 
         properties.add(new PropertyDeclaration<>(Double.class,
-                "Routing major snapping",
-                CircuitLayoutSettings::setSnappingMajor,
-                CircuitLayoutSettings::getSnappingMajor));
-
-        properties.add(new PropertyDeclaration<>(Double.class,
-                "Routing minor snapping",
+                "Routing distance between tracks for wires",
                 CircuitLayoutSettings::setSnappingMinor,
                 CircuitLayoutSettings::getSnappingMinor));
 
@@ -94,7 +87,6 @@ public class CircuitLayoutSettings extends AbstractLayoutSettings {
         setMarginObstacle(config.getDouble(keyMarginObstacle, defaultMarginObstacle));
         setMarginObstacleBusy(config.getDouble(keyMarginObstacleBusy, defaultMarginObstacleBusy));
         setChannelWidth(config.getDouble(keyChannelWidth, defaultChannelWidth));
-        setSnappingMajor(config.getDouble(keySnappingMajor, defaultSnappingMajor));
         setSnappingMinor(config.getDouble(keySnappingMinor, defaultSnappingMinor));
         setDebugRouting(config.getBoolean(keyDebugRouting, defaultDebugRouting));
     }
@@ -106,7 +98,6 @@ public class CircuitLayoutSettings extends AbstractLayoutSettings {
         config.setDouble(keyMarginObstacle, getMarginObstacle());
         config.setDouble(keyMarginObstacleBusy, getMarginObstacleBusy());
         config.setDouble(keyChannelWidth, getChannelWidth());
-        config.setDouble(keySnappingMajor, getSnappingMajor());
         config.setDouble(keySnappingMinor, getSnappingMinor());
         config.setBoolean(keyDebugRouting, getDebugRouting());
     }
@@ -156,20 +147,12 @@ public class CircuitLayoutSettings extends AbstractLayoutSettings {
         channelWidth = value;
     }
 
-    public static double getSnappingMajor() {
-        return snappingMajor;
-    }
-
-    public static void setSnappingMajor(double value) {
-        snappingMajor = value;
-    }
-
     public static double getSnappingMinor() {
         return snappingMinor;
     }
 
     public static void setSnappingMinor(double value) {
-        snappingMinor = value;
+        snappingMinor = Math.max(value, minSnappingMinor);
     }
 
     public static boolean getDebugRouting() {

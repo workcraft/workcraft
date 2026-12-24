@@ -1,7 +1,13 @@
 package org.workcraft.plugins.circuit.routing.impl;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import org.workcraft.plugins.circuit.CircuitLayoutSettings;
@@ -15,19 +21,24 @@ import org.workcraft.plugins.circuit.routing.basic.RouterPort;
 
 public abstract class AbstractRoutingAlgorithm {
 
+    private static final int MAX_REORDERED_CONNECTIONS = 8;
+
     protected CellAnalyser analyser;
     protected RouterTask task;
     protected CoordinatesRegistry coordinates;
 
-    private UsageCounter usageCounter;
-
     protected int width;
     protected int height;
+
+    /** Total cost of the routes tried together, infinite if one of them is not found. */
+    protected double totalCost;
+
+    private RouterCells cellsWithoutRoutes;
 
     /**
      * Routes the connections of the task, or returns null if cancelled.
      */
-    public List<Route> routeOrNull(RouterTask task, CoordinatesRegistry coordinates, boolean occupyCells,
+    public List<Route> routeOrNull(RouterTask task, CoordinatesRegistry coordinates,
             BooleanSupplier cancelRequested) {
 
         this.task = task;
@@ -37,51 +48,180 @@ public abstract class AbstractRoutingAlgorithm {
         height = coordinates.getYCoordinates().size();
         analyser = new CellAnalyser(coordinates);
 
-        List<Route> routes = new ArrayList<>();
-        List<List<IndexedPoint>> paths = new ArrayList<>();
+        Map<RouterConnection, Route> routes = findRoutesOrNull(task.getConnections(), cancelRequested);
+        if ((routes == null) || !rerouteNets(routes, cancelRequested)) {
+            return null;
+        }
+        return new ArrayList<>(routes.values());
+    }
 
-        for (RouterConnection connection: task.getConnections()) {
+    /**
+     * Routes the nets again when all the others are in place, as the first routes could not avoid crossing later ones.
+     * This is repeated, as the other nets move too.
+     *
+     * @return false if cancelled
+     */
+    private boolean rerouteNets(Map<RouterConnection, Route> routes, BooleanSupplier cancelRequested) {
+        Map<RouterPort, List<RouterConnection>> sourceToConnections = new LinkedHashMap<>();
+        for (RouterConnection connection : routes.keySet()) {
+            sourceToConnections.computeIfAbsent(connection.getSource(), key -> new ArrayList<>()).add(connection);
+        }
+        cellsWithoutRoutes = RouterCellsBuilder.buildRouterCells(coordinates, task);
+        List<List<RouterConnection>> nets = new ArrayList<>(sourceToConnections.values());
+        return rerouteEachNet(nets, routes, cancelRequested)
+                && rerouteCrossedPairs(nets, routes, cancelRequested)
+                && rerouteEachNet(nets, routes, cancelRequested);
+    }
+
+    private boolean rerouteEachNet(List<List<RouterConnection>> nets, Map<RouterConnection, Route> routes,
+            BooleanSupplier cancelRequested) {
+
+        for (List<RouterConnection> net : nets) {
+            if (!rerouteInBestOrder(getOrders(net), routes, cancelRequested)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Routes together the nets that cross each other more than once: none of them can move if the other is in its way.
+     */
+    private boolean rerouteCrossedPairs(List<List<RouterConnection>> nets, Map<RouterConnection, Route> routes,
+            BooleanSupplier cancelRequested) {
+
+        for (int i = 0; i < nets.size(); i++) {
+            for (List<RouterConnection> otherNet : nets.subList(i + 1, nets.size())) {
+                List<RouterConnection> net = nets.get(i);
+                if ((getCrossingCount(net, otherNet, routes) > 1)
+                        && !rerouteInBestOrder(List.of(join(net, otherNet), join(otherNet, net)), routes, cancelRequested)) {
+
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static int getCrossingCount(List<RouterConnection> net, List<RouterConnection> otherNet,
+            Map<RouterConnection, Route> routes) {
+
+        // The routes of a net share segments, so the same crossing can be found several times
+        Set<Point> crossings = new HashSet<>();
+        for (RouterConnection connection : net) {
+            for (RouterConnection otherConnection : otherNet) {
+                crossings.addAll(routes.get(connection).getCrossings(routes.get(otherConnection)));
+            }
+        }
+        return crossings.size();
+    }
+
+    private static List<RouterConnection> join(List<RouterConnection> first, List<RouterConnection> second) {
+        List<RouterConnection> result = new ArrayList<>(first);
+        result.addAll(second);
+        return result;
+    }
+
+    /**
+     * Replaces the routes of the given connections by the cheapest ones found when trying each of the orders.
+     *
+     * @return false if cancelled
+     */
+    private boolean rerouteInBestOrder(List<List<RouterConnection>> orders, Map<RouterConnection, Route> routes,
+            BooleanSupplier cancelRequested) {
+
+        RouterCells cells = new RouterCells(cellsWithoutRoutes);
+        Set<RouterConnection> connections = new HashSet<>(orders.getFirst());
+        routes.forEach((connection, route) -> {
+            if (!connections.contains(connection)) {
+                markBlockedCells(route, cells);
+            }
+        });
+
+        Map<RouterConnection, Route> bestRoutes = Map.of();
+        double bestCost = Double.POSITIVE_INFINITY;
+        for (List<RouterConnection> order : orders) {
+            coordinates.setRouterCells(new RouterCells(cells));
+            analyser = new CellAnalyser(coordinates);
+            totalCost = 0.0;
+            Map<RouterConnection, Route> orderRoutes = findRoutesOrNull(order, cancelRequested);
+            if (orderRoutes == null) {
+                return false;
+            }
+            if (totalCost < bestCost) {
+                bestRoutes = orderRoutes;
+                bestCost = totalCost;
+            }
+        }
+        // The previous routes stay if there is no order to route everything
+        routes.putAll(bestRoutes);
+        return true;
+    }
+
+    /**
+     * Returns the given order and those with one of the connections moved to the end, where it branches off the others
+     * instead of deciding their way.
+     */
+    private static List<List<RouterConnection>> getOrders(List<RouterConnection> connections) {
+        List<List<RouterConnection>> orders = new ArrayList<>();
+        orders.add(connections);
+        if (connections.size() <= MAX_REORDERED_CONNECTIONS) {
+            for (RouterConnection connection : connections.subList(0, connections.size() - 1)) {
+                List<RouterConnection> order = new ArrayList<>(connections);
+                order.remove(connection);
+                order.add(connection);
+                orders.add(order);
+            }
+        }
+        return orders;
+    }
+
+    private Map<RouterConnection, Route> findRoutesOrNull(Collection<RouterConnection> connections,
+            BooleanSupplier cancelRequested) {
+
+        Map<RouterConnection, Route> routes = new LinkedHashMap<>();
+        Map<RouterPort, RouteTree> sourceToTree = new HashMap<>();
+        for (RouterConnection connection : connections) {
             if (cancelRequested.getAsBoolean()) {
                 return null;
             }
             IndexedPoint sourcePoint = coordinates.getIndexedCoordinate(connection.getSource().getLocation());
-            IndexedPoint destinationPoint = coordinates.getIndexedCoordinate(connection.getDestination().getLocation());
-
-            analyser.initialise(connection);
-
-            List<IndexedPoint> path = findPath(sourcePoint, destinationPoint);
-            Route route = new Route(connection.getSource(), connection.getDestination());
-            if (path == null) {
-                route.setRouteFound(false);
-                route.add(connection.getSource().getLocation());
-                route.add(connection.getDestination().getLocation());
-            } else {
-                path = getCleanPath(path);
-                paths.add(path);
-                augmentRouteSegments(route, path);
-                route.setRouteFound(true);
-
-                if (occupyCells) {
-                    markBlockedCells(route, coordinates);
-                }
-            }
-
-            routes.add(route);
+            RouteTree tree = sourceToTree.computeIfAbsent(connection.getSource(), key -> new RouteTree(sourcePoint));
+            Route route = findRoute(connection, tree);
+            markBlockedCells(route, coordinates.getRouterCells());
+            routes.put(connection, route);
         }
-
-        usageCounter = new UsageCounter(width, height);
-        usageCounter.updateUsageCounter(paths);
-
         return routes;
     }
 
-    private void markBlockedCells(Route route, CoordinatesRegistry registry) {
-        RouterCells cells = registry.getRouterCells();
+    private Route findRoute(RouterConnection connection, RouteTree tree) {
+        analyser.initialise(connection, tree);
+        IndexedPoint destinationPoint = coordinates.getIndexedCoordinate(connection.getDestination().getLocation());
+        List<IndexedPoint> path = findPathOrNull(tree, destinationPoint);
+        Route route = new Route(connection.getSource(), connection.getDestination());
+        if (path == null) {
+            totalCost = Double.POSITIVE_INFINITY;
+            route.setRouteFound(false);
+            route.add(connection.getSource().getLocation());
+            route.add(connection.getDestination().getLocation());
+        } else {
+            tree.addPath(path);
+            path = getCleanPath(path);
+            augmentRouteSegments(route, path);
+            route.setRouteFound(true);
+        }
+        return route;
+    }
+
+    private void markBlockedCells(Route route, RouterCells cells) {
+        if (!route.isRouteFound()) {
+            return;
+        }
         for (int i = 1; i < route.getPoints().size(); i++) {
             Point from = route.getPoints().get(i - 1);
             Point to = route.getPoints().get(i);
             Line segment = new Line(from.getX(), from.getY(), to.getX(), to.getY());
-            markBlockedSegment(registry, cells, segment, route.source);
+            markBlockedSegment(coordinates, cells, segment, route.source);
         }
     }
 
@@ -179,15 +319,13 @@ public abstract class AbstractRoutingAlgorithm {
     }
 
     /**
-     * from the given graph and the end-points, find the route path.
+     * from the given graph, the tree and its reached point, find the route path.
      *
      * @return list of indexed route coordinates
      */
-    protected List<IndexedPoint> buildPath(IndexedPoint source, IndexedPoint[][] sourceCells) {
-        List<IndexedPoint> path = new ArrayList<>();
-        path.add(source);
-
-        IndexedPoint next = source;
+    protected List<IndexedPoint> buildPath(RouteTree tree, IndexedPoint reachedPoint, IndexedPoint[][] sourceCells) {
+        List<IndexedPoint> path = tree.getPathTo(reachedPoint);
+        IndexedPoint next = reachedPoint;
         do {
             next = sourceCells[next.getX()][next.getY()];
 
@@ -203,10 +341,9 @@ public abstract class AbstractRoutingAlgorithm {
         return path;
     }
 
-    protected UsageCounter getUsageCounter() {
-        return usageCounter;
-    }
-
-    protected abstract List<IndexedPoint> findPath(IndexedPoint source, IndexedPoint destination);
+    /**
+     * Returns the path from the source of the tree to the destination, or null if it is not found.
+     */
+    protected abstract List<IndexedPoint> findPathOrNull(RouteTree tree, IndexedPoint destination);
 
 }

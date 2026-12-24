@@ -8,11 +8,10 @@ import java.util.function.BooleanSupplier;
  */
 public class Router {
 
-    private final CoordinatesRegistryBuilder registryBuilder = new CoordinatesRegistryBuilder();
     private final AbstractRoutingAlgorithm algorithm = new DijkstraRouter();
     private RouterTask routerTask = null;
     private List<Route> routesFound = null;
-    private CoordinatesRegistry coordPhase = null;
+    private CoordinatesRegistry coordinates = null;
 
     /**
      * Routes the connections, checking for cancellation before each of them.
@@ -24,26 +23,10 @@ public class Router {
             return true;
         }
         this.routerTask = routerTask;
-        routeConnectionsPhase1(cancelRequested);
-        if (routesFound != null) {
-            routeConnectionsPhase2(cancelRequested);
-        }
+        coordinates = new CoordinatesRegistryBuilder().buildCoordinates(routerTask);
+        coordinates.setRouterCells(RouterCellsBuilder.buildRouterCells(coordinates, routerTask));
+        routesFound = algorithm.routeOrNull(routerTask, coordinates, cancelRequested);
         return routesFound != null;
-    }
-
-    private void routeConnectionsPhase1(BooleanSupplier cancelRequested) {
-        coordPhase = registryBuilder.buildPhase1Coordinates(routerTask);
-        RouterCells routerCells = RouterCellsBuilder.buildRouterCells(coordPhase, routerTask);
-        coordPhase.setRouterCells(routerCells);
-        routesFound = algorithm.routeOrNull(routerTask, coordPhase, false, cancelRequested);
-    }
-
-    private void routeConnectionsPhase2(BooleanSupplier cancelRequested) {
-        UsageCounter usageCounter = algorithm.getUsageCounter();
-        coordPhase = registryBuilder.buildPhase2Coordinates(routerTask, coordPhase, usageCounter);
-        RouterCells routerCells = RouterCellsBuilder.buildRouterCells(coordPhase, routerTask);
-        coordPhase.setRouterCells(routerCells);
-        routesFound = algorithm.routeOrNull(routerTask, coordPhase, true, cancelRequested);
     }
 
     public RouterTask getObstacles() {
@@ -51,7 +34,7 @@ public class Router {
     }
 
     public CoordinatesRegistry getCoordinatesRegistry() {
-        return coordPhase;
+        return coordinates;
     }
 
     public List<Route> getRoutingResult() {

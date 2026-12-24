@@ -48,8 +48,8 @@ public class CoordinatesRegistry {
     }
 
     public void registerPort(RouterPort port) {
-        xCoords.addPrivate(port.getDirection().getHorizontalOrientation(), port.getLocation().getX());
-        yCoords.addPrivate(port.getDirection().getVerticalOrientation(), port.getLocation().getY());
+        xCoords.addPrivate(port.getLocation().getX());
+        yCoords.addPrivate(port.getLocation().getY());
     }
 
     public Point getPoint(int x, int y) {

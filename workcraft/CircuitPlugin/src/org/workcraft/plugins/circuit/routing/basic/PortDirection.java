@@ -50,38 +50,4 @@ public enum PortDirection {
         };
     }
 
-    /**
-     * Convert direction to the horizontal orientation.
-     *
-     * @return corresponding orientation
-     */
-    public CoordinateOrientation getHorizontalOrientation() {
-        if (this == WEST) {
-            return CoordinateOrientation.ORIENT_LOWER;
-        }
-
-        if (this == EAST) {
-            return CoordinateOrientation.ORIENT_HIGHER;
-        }
-
-        return CoordinateOrientation.ORIENT_BOTH;
-    }
-
-    /**
-     * Convert direction to the vertical orientation.
-     *
-     * @return corresponding orientation
-     */
-    public CoordinateOrientation getVerticalOrientation() {
-        if (this == NORTH) {
-            return CoordinateOrientation.ORIENT_LOWER;
-        }
-
-        if (this == SOUTH) {
-            return CoordinateOrientation.ORIENT_HIGHER;
-        }
-
-        return CoordinateOrientation.ORIENT_BOTH;
-    }
-
 }

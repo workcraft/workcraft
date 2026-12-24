@@ -1,8 +1,6 @@
 package org.workcraft.plugins.circuit.routing.impl;
 
-import org.workcraft.plugins.circuit.CircuitLayoutSettings;
 import org.workcraft.plugins.circuit.routing.basic.Coordinate;
-import org.workcraft.plugins.circuit.routing.basic.CoordinateOrientation;
 import org.workcraft.plugins.circuit.routing.basic.IndexedInterval;
 
 import java.util.*;
@@ -82,19 +80,18 @@ public class IndexedCoordinates {
         return oldValue == null;
     }
 
-    private void addValue(boolean isAccessible, CoordinateOrientation orientation, double... values) {
+    private void addValue(boolean isAccessible, double... values) {
         boolean changed = false;
 
-        for (double value : values) {
-            CoordinateOrientation newOrientation = orientation;
-
-            Coordinate oldCoordinate = this.values.get(value);
-
-            if (oldCoordinate != null) {
-                newOrientation = orientation.merge(oldCoordinate.getOrientation());
+        for (double requestedValue : values) {
+            // Values within the threshold are looked up as the same one, so do not keep both
+            Double closeValue = this.values.ceilingKey(requestedValue - THRESHOLD);
+            double value = requestedValue;
+            if ((closeValue != null) && (closeValue <= requestedValue + THRESHOLD)) {
+                value = closeValue;
             }
 
-            Coordinate newCoordinate = new Coordinate(newOrientation, isAccessible || isAccessible(value), value);
+            Coordinate newCoordinate = new Coordinate(isAccessible || isAccessible(value), value);
 
             changed |= add(newCoordinate);
         }
@@ -110,36 +107,8 @@ public class IndexedCoordinates {
      * @param values
      *            a values to be added to the mapping
      */
-    public void addPublic(CoordinateOrientation orientation, double... values) {
-        addValue(true, orientation, values);
-    }
-
-    /**
-     * Add given coordinate to the mapping.
-     *
-     * @param coordinate
-     *            a values to be added to the mapping
-     * @param times
-     *            the number of times to add this coordinate
-     */
-    public void addCoordinate(Coordinate coordinate, int times) {
-        for (int i = 0; i < times; i++) {
-            boolean doHigher = (coordinate.getOrientation() == CoordinateOrientation.ORIENT_HIGHER)
-                    || (coordinate.getOrientation() == CoordinateOrientation.ORIENT_BOTH);
-
-            boolean doLower = (coordinate.getOrientation() == CoordinateOrientation.ORIENT_LOWER)
-                    || (coordinate.getOrientation() == CoordinateOrientation.ORIENT_BOTH);
-
-            double snapMinor = CircuitLayoutSettings.getSnappingMinor();
-            if (doHigher) {
-                addValue(coordinate.isAccessible(), coordinate.getOrientation(),
-                        coordinate.getValue() + i * snapMinor);
-            }
-            if (doLower) {
-                addValue(coordinate.isAccessible(), coordinate.getOrientation(),
-                        coordinate.getValue() - i * snapMinor);
-            }
-        }
+    public void addPublic(double... values) {
+        addValue(true, values);
     }
 
     /**
@@ -148,8 +117,8 @@ public class IndexedCoordinates {
      * @param values
      *            a values to be added to the mapping
      */
-    public void addPrivate(CoordinateOrientation orientation, double... values) {
-        addValue(false, orientation, values);
+    public void addPrivate(double... values) {
+        addValue(false, values);
     }
 
     public int size() {

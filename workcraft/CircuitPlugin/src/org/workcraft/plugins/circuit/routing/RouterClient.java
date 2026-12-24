@@ -1,10 +1,13 @@
 package org.workcraft.plugins.circuit.routing;
 
 import org.workcraft.dom.visual.VisualComponent;
+import org.workcraft.dom.visual.VisualNode;
+import org.workcraft.dom.visual.VisualTransformableNode;
 import org.workcraft.plugins.circuit.utils.CircuitUtils;
 import org.workcraft.plugins.circuit.VisualCircuit;
 import org.workcraft.plugins.circuit.VisualContact;
 import org.workcraft.plugins.circuit.VisualFunctionComponent;
+import org.workcraft.plugins.circuit.VisualReplicaContact;
 import org.workcraft.plugins.circuit.routing.basic.*;
 import org.workcraft.plugins.circuit.routing.impl.RouterTask;
 import org.workcraft.types.TwoWayMap;
@@ -29,7 +32,7 @@ public class RouterClient {
             routerTask.addRectangle(internalBoundingBox);
             for (VisualContact contact: component.getVisualContacts()) {
                 Point pos = new Point(contact.getRootSpaceX(), contact.getRootSpaceY());
-                RouterPort routerPort = new RouterPort(getDirection(contact), pos, false);
+                RouterPort routerPort = new RouterPort(getDirection(contact), pos);
                 contactToRouterPortMap.put(contact, routerPort);
                 routerTask.addPort(routerPort);
                 Line portSegment = internalBoundingBox.getPortSegment(pos);
@@ -41,9 +44,21 @@ public class RouterClient {
             Rectangle2D bb = getBoundingBoxInRootSpace(port);
             routerTask.addRectangle(new Rectangle(bb.getX(), bb.getY(), bb.getWidth(), bb.getHeight()));
             Point pos = new Point(bb.getCenterX(), bb.getCenterY());
-            RouterPort routerPort = new RouterPort(getDirection(port), pos, true);
+            RouterPort routerPort = new RouterPort(getDirection(port), pos);
             contactToRouterPortMap.put(port, routerPort);
             routerTask.addPort(routerPort);
+        }
+
+        for (VisualReplicaContact replica : circuit.getVisualReplicaContacts()) {
+            Rectangle2D bb = getBoundingBoxInRootSpace(replica, replica.getBoundingBoxInLocalSpace());
+            Rectangle rectangle = new Rectangle(bb.getX(), bb.getY(), bb.getWidth(), bb.getHeight());
+            routerTask.addRectangle(rectangle);
+            for (VisualNode node : circuit.getPostset(replica)) {
+                if (node instanceof VisualContact contact) {
+                    routerTask.addSegment(rectangle.getPortSegment(
+                            new Point(contact.getRootSpaceX(), contact.getRootSpaceY())));
+                }
+            }
         }
 
         for (Entry<VisualContact, RouterPort> entry: contactToRouterPortMap.entrySet()) {
@@ -51,16 +66,21 @@ public class RouterClient {
             if (srcContact.isDriven()) continue;
             RouterPort srcRouterPort = entry.getValue();
             for (VisualContact dstContact : CircuitUtils.findDriven(circuit, srcContact, false)) {
-                if (srcContact == dstContact) continue;
+                // Connections through replicas have no wire to route
+                if (circuit.getConnection(srcContact, dstContact) == null) continue;
                 RouterPort dstRouterPort = getRouterPort(dstContact);
                 routerTask.addConnection(new RouterConnection(srcRouterPort, dstRouterPort));
             }
         }
         return routerTask;
     }
+
     private Rectangle2D getBoundingBoxInRootSpace(VisualComponent component) {
-        Point2D p = component.getRootSpaceTranslation();
-        Rectangle2D bb = component.getInternalBoundingBoxInLocalSpace();
+        return getBoundingBoxInRootSpace(component, component.getInternalBoundingBoxInLocalSpace());
+    }
+
+    private Rectangle2D getBoundingBoxInRootSpace(VisualTransformableNode node, Rectangle2D bb) {
+        Point2D p = node.getRootSpaceTranslation();
         return new Rectangle2D.Double(bb.getX() + p.getX(), bb.getY() + p.getY(), bb.getWidth(), bb.getHeight());
     }
 
