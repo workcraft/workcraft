@@ -8,7 +8,6 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 
 import org.workcraft.plugins.circuit.CircuitSettings;
-import org.workcraft.plugins.circuit.CircuitLayoutSettings;
 import org.workcraft.plugins.circuit.routing.basic.CellState;
 import org.workcraft.plugins.circuit.routing.basic.Coordinate;
 import org.workcraft.plugins.circuit.routing.basic.Line;
@@ -17,6 +16,7 @@ import org.workcraft.plugins.circuit.routing.basic.Rectangle;
 import org.workcraft.plugins.circuit.routing.impl.Route;
 import org.workcraft.plugins.circuit.routing.impl.Router;
 import org.workcraft.plugins.circuit.routing.impl.RouterCells;
+import org.workcraft.plugins.circuit.routing.impl.RouterCellsBuilder;
 
 public class RouterVisualiser {
 
@@ -32,7 +32,7 @@ public class RouterVisualiser {
         float[] pattern = {0.05f, 0.05f};
         g.setStroke(new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1.0f, pattern, 0.0f));
         g.setColor(Color.GRAY);
-        double margin = CircuitLayoutSettings.getMarginObstacleBusy();
+        double margin = RouterCellsBuilder.OBSTACLE_MARGIN;
         for (Rectangle rect: router.getObstacles().getRectangles()) {
             Shape shape = new Rectangle2D.Double(rect.getX() - margin, rect.getY() - margin,
                     rect.getWidth() + 2 * margin, rect.getHeight() + 2 * margin);

@@ -248,6 +248,21 @@ class CircuitLayoutCommandTests {
 
     @Test
     void wiresStayBetweenPortsTest() throws DeserialisationException {
+        checkWiresBetweenPorts();
+    }
+
+    @Test
+    void wiresStayBetweenPortsWithoutSpacingTest() throws DeserialisationException {
+        double spacing = CircuitLayoutSettings.getSpacingHorizontal();
+        CircuitLayoutSettings.setSpacingHorizontal(0.0);
+        try {
+            checkWiresBetweenPorts();
+        } finally {
+            CircuitLayoutSettings.setSpacingHorizontal(spacing);
+        }
+    }
+
+    private void checkWiresBetweenPorts() throws DeserialisationException {
         VisualCircuit circuit = loadCircuit("vme-tm.circuit.work");
         new CircuitLayoutCommand().layout(circuit);
         double left = circuit.getVisualPorts().stream().mapToDouble(VisualContact::getX).min().orElseThrow();

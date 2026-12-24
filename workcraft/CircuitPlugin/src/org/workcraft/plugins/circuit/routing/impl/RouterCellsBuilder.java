@@ -1,6 +1,5 @@
 package org.workcraft.plugins.circuit.routing.impl;
 
-import org.workcraft.plugins.circuit.CircuitLayoutSettings;
 import org.workcraft.plugins.circuit.routing.basic.CellState;
 import org.workcraft.plugins.circuit.routing.basic.Coordinate;
 import org.workcraft.plugins.circuit.routing.basic.IndexedInterval;
@@ -16,6 +15,12 @@ import org.workcraft.plugins.circuit.routing.basic.RouterPort;
  * {@link CoordinatesRegistry} and {@link RouterTask}.
  */
 public class RouterCellsBuilder {
+
+    /** Space for wires on the left and right of components. */
+    public static final double OBSTACLE_MARGIN = 0.2;
+
+    /** Tracks closer than this are the same for a wire. */
+    static final double TRACK_MARGIN = 0.1;
 
     public static RouterCells buildRouterCells(CoordinatesRegistry coordRegistry, RouterTask routerTask) {
         RouterCells routerCells = new RouterCells(
@@ -43,11 +48,10 @@ public class RouterCellsBuilder {
     private static void markPin(CoordinatesRegistry coordRegistry, RouterCells routerCells, Point location,
             RouterPort sourcePort) {
 
-        double margin = 0.5 * CircuitLayoutSettings.getChannelWidth();
         double x = location.getX();
         double y = location.getY();
-        routerCells.markPin(coordRegistry.getXCoords().getIndexedInterval(x - margin, x + margin),
-                coordRegistry.getYCoords().getIndexedInterval(y - margin, y + margin), sourcePort);
+        routerCells.markPin(coordRegistry.getXCoords().getIndexedInterval(x - TRACK_MARGIN, x + TRACK_MARGIN),
+                coordRegistry.getYCoords().getIndexedInterval(y - TRACK_MARGIN, y + TRACK_MARGIN), sourcePort);
     }
 
     private static void markPrivate(CoordinatesRegistry coordRegistry, RouterCells routerCells) {
@@ -79,7 +83,7 @@ public class RouterCellsBuilder {
     private static void markPinExit(CoordinatesRegistry coordRegistry, RouterCells routerCells, RouterPort pin,
             RouterPort sourcePort) {
 
-        double step = CircuitLayoutSettings.getSnappingMinor();
+        double step = CoordinatesRegistryBuilder.TRACK_STEP;
         PortDirection direction = pin.getDirection();
         double x1 = pin.getLocation().getX();
         double y1 = pin.getLocation().getY();
@@ -96,13 +100,12 @@ public class RouterCellsBuilder {
     }
 
     private static void markBusy(CoordinatesRegistry coordRegistry, RouterCells routerCells, RouterTask routerTask) {
-        double margin = CircuitLayoutSettings.getMarginObstacleBusy();
-        double verticalMargin = Math.max(margin, CircuitLayoutSettings.getSnappingMinor());
+        double verticalMargin = CoordinatesRegistryBuilder.TRACK_STEP;
         IndexedCoordinates xCoords = coordRegistry.getXCoords();
         IndexedCoordinates yCoords = coordRegistry.getYCoords();
         for (Rectangle rect: routerTask.getRectangles()) {
             IndexedInterval xInterval = xCoords.getIndexedIntervalExclusive(
-                    rect.getX() - margin, rect.getX() + rect.getWidth() + margin);
+                    rect.getX() - OBSTACLE_MARGIN, rect.getX() + rect.getWidth() + OBSTACLE_MARGIN);
 
             // Leave space for the name and label
             IndexedInterval yInterval = yCoords.getIndexedIntervalExclusive(

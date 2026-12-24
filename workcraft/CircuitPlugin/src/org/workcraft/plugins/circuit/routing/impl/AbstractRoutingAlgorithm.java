@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
-import org.workcraft.plugins.circuit.CircuitLayoutSettings;
 import org.workcraft.plugins.circuit.routing.basic.CellState;
 import org.workcraft.plugins.circuit.routing.basic.IndexedInterval;
 import org.workcraft.plugins.circuit.routing.basic.IndexedPoint;
@@ -232,7 +231,7 @@ public abstract class AbstractRoutingAlgorithm {
         double x2 = Math.max(segment.getX1(), segment.getX2());
         double y1 = Math.min(segment.getY1(), segment.getY2());
         double y2 = Math.max(segment.getY1(), segment.getY2());
-        double margin = 0.5 * CircuitLayoutSettings.getChannelWidth();
+        double margin = RouterCellsBuilder.TRACK_MARGIN;
         IndexedCoordinates xCoords = coordinatesRegistry.getXCoords();
         IndexedCoordinates yCoords = coordinatesRegistry.getYCoords();
 

@@ -26,6 +26,7 @@ public class ComponentPlacer {
 
     private static final int SWEEP_COUNT = 24;
     private static final double BASIC_GATE_OFFSET = 2.5;
+    private static final double BASIC_GATE_SPACING = 1.0;
     private static final double REPLICA_OFFSET = 0.5;
     /** Two routing steps for each wire between layers, so that wires do not run close to each other. */
     private static final double LAYER_WIRE_SPACING = 1.0;
@@ -143,7 +144,7 @@ public class ComponentPlacer {
         for (int i = 0; i < pins.size(); i++) {
             positions[i] = pins.get(i).getY();
             distances[i] = (i == 0) ? 0.0 : getDistance(ComponentBlock.getBounds(pinToGate.get(pins.get(i - 1))),
-                    ComponentBlock.getBounds(pinToGate.get(pins.get(i))), 2.0 * CircuitLayoutSettings.getSnappingMinor());
+                    ComponentBlock.getBounds(pinToGate.get(pins.get(i))), BASIC_GATE_SPACING);
         }
         spread(positions, distances);
         for (int i = 0; i < pins.size(); i++) {

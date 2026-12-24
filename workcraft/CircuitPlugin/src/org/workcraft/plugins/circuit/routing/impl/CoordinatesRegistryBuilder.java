@@ -1,6 +1,5 @@
 package org.workcraft.plugins.circuit.routing.impl;
 
-import org.workcraft.plugins.circuit.CircuitLayoutSettings;
 import org.workcraft.plugins.circuit.routing.basic.Rectangle;
 import org.workcraft.plugins.circuit.routing.basic.RouterPort;
 
@@ -10,6 +9,9 @@ import java.util.DoubleSummaryStatistics;
  * Service object building {@link CoordinatesRegistry} for the router.
  */
 public class CoordinatesRegistryBuilder {
+
+    /** Distance between the tracks for wires. */
+    static final double TRACK_STEP = 0.5;
 
     /** Space for wires around the pins and components, less than the space placed between ports and components. */
     private static final double BORDER = 2.0;
@@ -41,8 +43,7 @@ public class CoordinatesRegistryBuilder {
     }
 
     private void registerTracks(IndexedCoordinates coordinates, double from, double to) {
-        double step = CircuitLayoutSettings.getSnappingMinor();
-        for (double value = step * Math.ceil(from / step); value <= to; value += step) {
+        for (double value = TRACK_STEP * Math.ceil(from / TRACK_STEP); value <= to; value += TRACK_STEP) {
             coordinates.addPublic(value);
         }
     }
