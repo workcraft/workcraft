@@ -19,7 +19,7 @@ public abstract class AbstractTaskManager implements TaskManager {
     private final List<WorkMonitor<?>> workMonitors = new ArrayList<>();
     private final List<Runnable> busyWorksListeners = new CopyOnWriteArrayList<>();
 
-    public static class TaskObserverList extends ArrayList<TaskMonitor> implements TaskMonitor {
+    public static class TaskObserverList extends CopyOnWriteArrayList<TaskMonitor> implements TaskMonitor {
         @Override
         public <T> ProgressMonitorArray<T> taskStarting(String description) {
             ProgressMonitorArray<T> l = new ProgressMonitorArray<>();

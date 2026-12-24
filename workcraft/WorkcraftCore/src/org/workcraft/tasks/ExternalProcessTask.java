@@ -11,10 +11,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class ExternalProcessTask implements Task<ExternalProcessOutput>, ExternalProcessListener {
 
     private static final long KILL_TIMEOUT_MS = 2000;
+    private static final long CANCEL_POLL_MS = 20;
 
     // Exit does not stop child processes, so tools still running then would outlive Workcraft
     private static final Set<ExternalProcess> RUNNING_PROCESSES = ConcurrentHashMap.newKeySet();
@@ -32,8 +35,8 @@ public class ExternalProcessTask implements Task<ExternalProcessOutput>, Externa
     private final boolean printStdout;
     private final boolean printStderr;
 
-    private volatile boolean finished;
-    private volatile int returnCode;
+    private final CountDownLatch finished = new CountDownLatch(1);
+    private int returnCode;
     private boolean userCancelled = false;
     private ProgressMonitor<? super ExternalProcessOutput> monitor;
 
@@ -51,7 +54,6 @@ public class ExternalProcessTask implements Task<ExternalProcessOutput>, Externa
         this.printStderr = printStderr;
     }
 
-    @SuppressWarnings("BusyWait")
     @Override
     public Result<? extends ExternalProcessOutput> run(ProgressMonitor<? super ExternalProcessOutput> monitor) {
         this.monitor = monitor;
@@ -74,11 +76,10 @@ public class ExternalProcessTask implements Task<ExternalProcessOutput>, Externa
                 process.cancel();
                 userCancelled = true;
             }
-            if (finished) {
-                break;
-            }
             try {
-                Thread.sleep(20);
+                if (finished.await(CANCEL_POLL_MS, TimeUnit.MILLISECONDS)) {
+                    break;
+                }
             } catch (InterruptedException e) {
                 process.cancel();
                 userCancelled = true;
@@ -148,7 +149,7 @@ public class ExternalProcessTask implements Task<ExternalProcessOutput>, Externa
         } catch (IOException ignored) {
         }
         this.returnCode = returnCode;
-        this.finished = true;
+        finished.countDown();
     }
 
 }

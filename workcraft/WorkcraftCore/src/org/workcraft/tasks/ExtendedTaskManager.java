@@ -22,7 +22,7 @@ public class ExtendedTaskManager extends DefaultTaskManager {
             observers.add(cancelDialog);
             this.queue(task, description, observers);
             cancelDialog.setVisible(true);
-            return cancelDialog.waitResult();
+            return cancelDialog.getResult();
         }
     }
 
