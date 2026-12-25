@@ -87,9 +87,9 @@ public class VisualGroup extends VisualTransformableNode implements Drawable, Co
                 setIsExcited(shouldBeExcited);
             }
         }
-        // This is to update the rendered text for names (and labels) of group children,
+        // This is to update the rendered text for names (and labels) of all components inside, the deepest first,
         // which is necessary to calculate the bounding box before children have been drawn
-        for (VisualComponent component: Hierarchy.getChildrenOfType(this, VisualComponent.class)) {
+        for (VisualComponent component: Hierarchy.getDescendantsOfType(this, VisualComponent.class)) {
             component.cacheRenderedText(r);
         }
         if (getParent() != null) {

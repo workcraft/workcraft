@@ -64,6 +64,22 @@ class PageLayoutTests {
     }
 
     @Test
+    void framesFollowNestedPagesWhenDrawnTest() {
+        VisualPage page = createPage(createPage(createPage(createPage(createComponent()))));
+        VisualGroup group = createGroup(createPage(createPage(createPage(createComponent()))));
+        ModelUtils.refreshBoundingBox(circuit);
+        for (VisualFunctionComponent movedComponent : circuit.getVisualFunctionComponents()) {
+            movedComponent.setPosition(new Point2D.Double(50.0, 50.0));
+        }
+        ModelUtils.refreshBoundingBox(circuit);
+        Rectangle2D pageFrame = getFrame(page);
+        Rectangle2D groupFrame = getFrame(group);
+        ModelUtils.refreshBoundingBox(circuit);
+        Assertions.assertEquals(getFrame(page), pageFrame);
+        Assertions.assertEquals(getFrame(group), groupFrame);
+    }
+
+    @Test
     void basicGateStaysInItsPageTest() throws InvalidConnectionException {
         VisualFunctionComponent gate = createComponent();
         VisualFunctionComponent component = createComponent();
@@ -211,8 +227,7 @@ class PageLayoutTests {
 
     private void layout() {
         new CircuitLayoutCommand().layout(circuit);
-        // The frame of a page follows the names of the pages inside it when drawn again
-        ModelUtils.refreshBoundingBox(circuit);
+        // The frame of a page includes the names of its components, which are updated when drawn
         ModelUtils.refreshBoundingBox(circuit);
     }
 
