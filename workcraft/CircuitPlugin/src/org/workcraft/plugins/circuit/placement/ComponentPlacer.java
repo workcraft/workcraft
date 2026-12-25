@@ -117,19 +117,12 @@ public class ComponentPlacer {
 
     private VisualContact getOnlyDrivenPinOrNull(VisualCircuitComponent component) {
         if (isBasicGate(component)) {
-            List<VisualContact> drivenContacts = getWiredContacts(component.getFirstVisualOutput());
+            List<VisualContact> drivenContacts = CircuitUtils.findWiredContacts(circuit, component.getFirstVisualOutput());
             if (drivenContacts.size() == 1) {
                 return drivenContacts.getFirst();
             }
         }
         return null;
-    }
-
-    private List<VisualContact> getWiredContacts(VisualContact driver) {
-        // Connections through replicas have no wire, so the components can be far apart
-        return CircuitUtils.findDriven(circuit, driver, false).stream()
-                .filter(driven -> circuit.getConnection(driver, driven) != null)
-                .toList();
     }
 
     private static boolean isBasicGate(VisualCircuitComponent component) {
@@ -162,7 +155,7 @@ public class ComponentPlacer {
         for (VisualContact driver : circuit.getVisualDrivers()) {
             ComponentBlock driverBlock = getBlock(driver);
             double driverOffset = driverBlock.getContactOffset(driver).getY();
-            for (VisualContact driven : getWiredContacts(driver)) {
+            for (VisualContact driven : CircuitUtils.findWiredContacts(circuit, driver)) {
                 ComponentBlock drivenBlock = getBlock(driven);
                 if (driverBlock != drivenBlock) {
                     double drivenOffset = drivenBlock.getContactOffset(driven).getY();

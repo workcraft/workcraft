@@ -167,6 +167,18 @@ public final class CircuitUtils {
         return getVisualContacts(circuit, drivenContacts);
     }
 
+    /**
+     * Returns the contacts directly connected to the driver, but not those connected through replicas. Their order is
+     * that of the circuit, unlike the order of connections, which changes when joints are dissolved.
+     */
+    public static List<VisualContact> findWiredContacts(VisualCircuit circuit, VisualContact driver) {
+        Set<VisualContact> drivenContacts = findDriven(circuit, driver, false);
+        return Hierarchy.getDescendantsOfType(circuit.getRoot(), VisualContact.class).stream()
+                .filter(contact -> drivenContacts.contains(contact)
+                        && (circuit.getConnection(driver, contact) != null))
+                .toList();
+    }
+
     public static Set<Contact> findDriven(Circuit circuit, MathNode curNode, boolean transparentZeroDelayComponents) {
         Set<Contact> result = new LinkedHashSet<>();
         HashSet<MathNode> visited = new HashSet<>();

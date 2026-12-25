@@ -224,6 +224,24 @@ class CircuitLayoutCommandTests {
         });
     }
 
+    @Test
+    void secondLayoutKeepsComponentsTest() throws InvalidConnectionException {
+        VisualCircuit circuit = new VisualCircuit(new Circuit());
+        VisualContact driver = circuit.getOrCreatePort("in", Contact.IOType.INPUT);
+        for (int i = 0; i < 8; i++) {
+            circuit.connect(driver, circuit.createFunctionComponent(null).createContact(Contact.IOType.INPUT));
+        }
+        new CircuitLayoutCommand().layout(circuit);
+        List<Point2D> positions = getComponentPositions(circuit);
+        // Joints of the first layout are dissolved, which changes the order of connections
+        new CircuitLayoutCommand().layout(circuit);
+        Assertions.assertEquals(positions, getComponentPositions(circuit));
+    }
+
+    private static List<Point2D> getComponentPositions(VisualCircuit circuit) {
+        return circuit.getVisualFunctionComponents().stream().map(VisualFunctionComponent::getPosition).toList();
+    }
+
     private static void checkRepeatedLayout(ThrowingSupplier<VisualCircuit> supplier) throws Throwable {
         // New nodes have other identity hash codes, the same as in another run
         Set<List<String>> results = new HashSet<>();

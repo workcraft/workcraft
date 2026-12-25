@@ -65,9 +65,7 @@ public class RouterClient {
             VisualContact srcContact = entry.getKey();
             if (srcContact.isDriven()) continue;
             RouterPort srcRouterPort = entry.getValue();
-            for (VisualContact dstContact : CircuitUtils.findDriven(circuit, srcContact, false)) {
-                // Connections through replicas have no wire to route
-                if (circuit.getConnection(srcContact, dstContact) == null) continue;
+            for (VisualContact dstContact : CircuitUtils.findWiredContacts(circuit, srcContact)) {
                 RouterPort dstRouterPort = getRouterPort(dstContact);
                 routerTask.addConnection(new RouterConnection(srcRouterPort, dstRouterPort));
             }
