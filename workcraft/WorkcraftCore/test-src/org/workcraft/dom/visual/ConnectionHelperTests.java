@@ -53,4 +53,17 @@ class ConnectionHelperTests {
         Assertions.assertEquals(List.of(), ConnectionHelper.getControlPoints(connection));
     }
 
+    @Test
+    void cornerAfterMergedNodeIsKeptTest() {
+        SquareNode node = new SquareNode(new Rectangle2D.Double(-1.0, -1.0, 2.0, 2.0));
+        VisualConnection nextConnection = new VisualConnection(null, connection.getSecond(), node);
+        ((VisualGroup) connection.getParent()).add(List.of(node, nextConnection));
+        node.setPosition(new Point2D.Double(20.0, 10.0));
+        List<Point2D> corner = List.of(new Point2D.Double(40.0, 0.0));
+        ConnectionHelper.addControlPoints(nextConnection, corner);
+        // The merged node is on the straight way to the corner
+        Assertions.assertEquals(corner, ConnectionHelper.getMergedControlPoints(
+                (SquareNode) connection.getSecond(), connection, nextConnection));
+    }
+
 }

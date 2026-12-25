@@ -37,6 +37,19 @@ class RouterTests {
     }
 
     @Test
+    void wireGoesRoundShorterSideOfObstacleTest() {
+        // Both ends are farther from the pins than the border around them
+        for (double top : new double[]{-4.0, -10.0}) {
+            RouterTask obstacleTask = new RouterTask();
+            obstacleTask.addRectangle(new Rectangle(4.0, top, 2.0, 14.0));
+            obstacleTask.addConnection(new RouterConnection(source, destination));
+            boolean isAbove = top == -4.0;
+            assertTrue(route(obstacleTask).get(0).getPoints().stream()
+                    .anyMatch(point -> isAbove ? (point.getY() < -4.0) : (point.getY() > 4.0)));
+        }
+    }
+
+    @Test
     void wireToPinHiddenByOtherPinIsNotRoutedTest() {
         task.addRectangle(new Rectangle(4.0, -1.0, 2.0, 2.0));
         task.addPort(source);
@@ -108,6 +121,30 @@ class RouterTests {
         // None of the wires can avoid the other one while it is in place
         addWire(1.0, 1.0, 1.25, 0.0);
         addWire(0.0, 0.25, 1.75, 0.5);
+        assertEquals(0, countCrossings(route()));
+    }
+
+    @Test
+    void wiresMovedTogetherAvoidEachOtherTest() {
+        addWire(1.0, 1.5, 0.5, 1.0);
+        addWire(0.25, 0.25, 1.75, 1.25);
+        addWire(1.0, 0.0, 0.5, 1.5);
+        addWire(1.0, 1.75, 0.75, 0.25);
+        assertEquals(0, countCrossings(route()));
+    }
+
+    @Test
+    void pinsAtNearlySamePositionShareTrackTest() {
+        addWire(0.7575, 1.5075, 1.5, 0.5);
+        addWire(0.5, 1.75, 0.5, 0.75);
+        assertEquals(0, countCrossings(route()));
+    }
+
+    @Test
+    void wiresUseAllSpaceBetweenPinsTest() {
+        for (int i = 0; i < 3; i++) {
+            addWire(0.0, i, 4.0, i + 6.0);
+        }
         assertEquals(0, countCrossings(route()));
     }
 

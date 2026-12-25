@@ -55,6 +55,15 @@ class CommentLayoutTests {
     }
 
     @Test
+    void commentStaysWithPortTest() {
+        VisualContact port = circuit.getOrCreatePort("in", Contact.IOType.INPUT);
+        port.setPosition(new Point2D.Double(12.0, 6.0));
+        VisualComment comment = createComment("note", 12.5, 4.0);
+        new CircuitLayoutCommand().layout(circuit);
+        assertOffset(0.5, -2.0, port, comment);
+    }
+
+    @Test
     void commentHasSpaceBetweenComponentsTest() {
         VisualComponent upper = createComponent(0.0, 0.0);
         VisualComponent lower = createComponent(0.0, 20.0);
@@ -68,7 +77,7 @@ class CommentLayoutTests {
     void namesOfLongWireMoveToDriverPinTest() throws InvalidConnectionException {
         VisualFunctionComponent component = createComponent(0.0, 0.0);
         VisualContact driver = component.getFirstVisualOutput();
-        connectWithBend(driver, createComponent(40.0, 20.0));
+        connectWithBend(driver, createComponent(40.0, 20.0), 10.0);
         VisualComment first = createComment("w[0]", 10.5, 9.0);
         VisualComment second = createComment("w[1]", 10.5, 11.0);
         new CircuitLayoutCommand().layout(circuit);
@@ -87,7 +96,7 @@ class CommentLayoutTests {
     @Test
     void nameOfLongWireMovesToPortTest() throws InvalidConnectionException {
         VisualContact port = circuit.getOrCreatePort("in", Contact.IOType.INPUT);
-        connectWithBend(port, createComponent(40.0, 20.0));
+        connectWithBend(port, createComponent(40.0, 20.0), 10.0);
         VisualComment comment = createComment("w", 10.5, 10.0);
         new CircuitLayoutCommand().layout(circuit);
         assertNextToPin(getBounds(comment), port);
@@ -98,7 +107,7 @@ class CommentLayoutTests {
         VisualFunctionComponent component = createComponent(0.0, 0.0);
         VisualFunctionComponent drivenComponent = createComponent(40.0, 20.0);
         VisualContact driver = component.getFirstVisualOutput();
-        connectWithBend(driver, drivenComponent);
+        connectWithBend(driver, drivenComponent, 10.0);
         circuit.select(List.of(component, drivenComponent));
         circuit.groupPageSelection().setPosition(new Point2D.Double(100.0, 50.0));
         Point2D position = component.getRootSpacePosition();
@@ -111,8 +120,8 @@ class CommentLayoutTests {
     void namesOfDifferentWiresMoveToTheirPinsTest() throws InvalidConnectionException {
         VisualContact driver1 = createComponent(0.0, 0.0).getFirstVisualOutput();
         VisualContact driver2 = createComponent(0.0, 30.0).getFirstVisualOutput();
-        connectWithBend(driver1, createComponent(40.0, 20.0));
-        connectWithBend(driver2, createComponent(40.0, 50.0));
+        connectWithBend(driver1, createComponent(40.0, 20.0), 10.0);
+        connectWithBend(driver2, createComponent(40.0, 50.0), 10.0);
         VisualComment comment1 = createComment("w1", 10.5, 10.0);
         VisualComment comment2 = createComment("w2", 10.5, 40.0);
         new CircuitLayoutCommand().layout(circuit);
@@ -120,12 +129,23 @@ class CommentLayoutTests {
         assertNextToPin(getBounds(comment2), driver2);
     }
 
-    private void connectWithBend(VisualContact driver, VisualFunctionComponent component)
+    @Test
+    void nameBetweenWiresMovesToNearestOneTest() throws InvalidConnectionException {
+        VisualContact nearDriver = createComponent(0.0, 0.0).getFirstVisualOutput();
+        VisualContact farDriver = createComponent(0.0, -5.0).getFirstVisualOutput();
+        connectWithBend(nearDriver, createComponent(40.0, 20.0), 10.0);
+        connectWithBend(farDriver, createComponent(40.0, 25.0), 10.9);
+        VisualComment comment = createComment("w", 10.0, 10.0);
+        new CircuitLayoutCommand().layout(circuit);
+        assertNextToPin(getBounds(comment), nearDriver);
+    }
+
+    private void connectWithBend(VisualContact driver, VisualFunctionComponent component, double x)
             throws InvalidConnectionException {
 
         VisualContact driven = component.getFirstVisualInput();
         ConnectionHelper.addControlPoints(circuit.connect(driver, driven), List.of(
-                new Point2D.Double(10.0, driver.getRootSpaceY()), new Point2D.Double(10.0, driven.getRootSpaceY())));
+                new Point2D.Double(x, driver.getRootSpaceY()), new Point2D.Double(x, driven.getRootSpaceY())));
     }
 
     private static void assertNextToPin(Rectangle2D bounds, VisualContact pin) {

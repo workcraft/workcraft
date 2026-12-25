@@ -191,6 +191,51 @@ class ComponentPlacerTests {
     }
 
     @Test
+    void basicGatesCreatedAfterTheirComponentTest() throws InvalidConnectionException {
+        VisualContact port = createPort("in", Contact.IOType.INPUT);
+        VisualFunctionComponent component = createComponent();
+        VisualContact upperPin = component.createContact(Contact.IOType.INPUT);
+        VisualContact lowerPin = component.createContact(Contact.IOType.INPUT);
+        component.setContactsDefaultPosition();
+        Assertions.assertTrue(upperPin.getY() < lowerPin.getY());
+        VisualFunctionComponent lowerGate = createComponent(port);
+        VisualFunctionComponent upperGate = createComponent(port);
+        circuit.connect(lowerGate.getFirstVisualOutput(), lowerPin);
+        circuit.connect(upperGate.getFirstVisualOutput(), upperPin);
+        new ComponentPlacer(circuit).place();
+        Assertions.assertTrue(upperGate.getY() < lowerGate.getY());
+        Assertions.assertEquals(upperGate.getX(), lowerGate.getX());
+        Assertions.assertTrue(getGap(lowerGate, component) < 2.0);
+        Assertions.assertTrue(getGap(port, lowerGate) < CircuitLayoutSettings.getSpacingHorizontal());
+    }
+
+    @Test
+    void basicGateHasSpaceNextToPortTest() throws InvalidConnectionException {
+        VisualContact port = createPort("in", Contact.IOType.INPUT);
+        VisualFunctionComponent gate = createComponent(port);
+        createComponent(gate.getFirstVisualOutput(), createPort("other", Contact.IOType.INPUT));
+        new ComponentPlacer(circuit).place();
+        Assertions.assertTrue(getGap(port, gate) >= 0.5 * CircuitLayoutSettings.getSpacingHorizontal());
+    }
+
+    @Test
+    void layersFollowConnectionsInAnyOrderTest() throws InvalidConnectionException {
+        List<VisualFunctionComponent> components = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            components.addFirst(createComponent());
+        }
+        circuit.connect(createPort("in", Contact.IOType.INPUT), components.getFirst().createContact(Contact.IOType.INPUT));
+        for (int i = 1; i < 4; i++) {
+            circuit.connect(components.get(i - 1).getFirstVisualOutput(),
+                    components.get(i).createContact(Contact.IOType.INPUT));
+        }
+        new ComponentPlacer(circuit).place();
+        for (int i = 1; i < 4; i++) {
+            Assertions.assertTrue(components.get(i - 1).getX() < components.get(i).getX());
+        }
+    }
+
+    @Test
     void loopWithoutPortsTest() throws InvalidConnectionException {
         VisualFunctionComponent component1 = createComponent();
         VisualFunctionComponent component2 = createComponent(component1.getFirstVisualOutput());
@@ -230,6 +275,7 @@ class ComponentPlacerTests {
         VisualFunctionComponent otherComponent = createTallLayer(port);
         new ComponentPlacer(circuit).place();
         Assertions.assertTrue(port.getX() < component1.getX());
+        Assertions.assertTrue(getGap(port, component1) < CircuitLayoutSettings.getSpacingHorizontal());
         Assertions.assertEquals(otherComponent.getX(), component1.getX());
         Assertions.assertTrue(component1.getX() < component2.getX());
         Assertions.assertTrue(component2.getX() < component3.getX());
