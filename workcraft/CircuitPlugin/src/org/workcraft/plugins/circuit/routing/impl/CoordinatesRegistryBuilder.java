@@ -20,7 +20,6 @@ public class CoordinatesRegistryBuilder {
         CoordinatesRegistry registry = new CoordinatesRegistry();
         registerTracks(registry, routerTask);
         routerTask.getPorts().forEach(registry::registerPort);
-        registerObstacleCoordinates(registry, routerTask);
         return registry;
     }
 
@@ -45,22 +44,6 @@ public class CoordinatesRegistryBuilder {
     private void registerTracks(IndexedCoordinates coordinates, double from, double to) {
         for (double value = TRACK_STEP * Math.ceil(from / TRACK_STEP); value <= to; value += TRACK_STEP) {
             coordinates.addPublic(value);
-        }
-    }
-
-    private void registerObstacleCoordinates(CoordinatesRegistry registry, RouterTask routerTask) {
-        for (Rectangle rec: routerTask.getRectangles()) {
-            IndexedCoordinates xCoords = registry.getXCoords();
-            boolean foundHorizontal = xCoords.isIntervalOccupied(rec.getX(), rec.getX() + rec.getWidth());
-            if (!foundHorizontal) {
-                xCoords.addPrivate(rec.getX() + rec.getWidth() / 2);
-            }
-
-            IndexedCoordinates yCoords = registry.getYCoords();
-            boolean foundVertical = yCoords.isIntervalOccupied(rec.getY(), rec.getY() + rec.getHeight());
-            if (!foundVertical) {
-                yCoords.addPrivate(rec.getY() + rec.getHeight() / 2);
-            }
         }
     }
 

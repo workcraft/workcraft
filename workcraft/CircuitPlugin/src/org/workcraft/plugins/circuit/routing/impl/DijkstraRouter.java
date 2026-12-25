@@ -12,8 +12,6 @@ import java.util.PriorityQueue;
  */
 public class DijkstraRouter extends AbstractRoutingAlgorithm {
 
-    private static final double START_SCORE = 1.0;
-
     private final PriorityQueue<PointToVisit> visitQueue = new PriorityQueue<>();
 
     private double[][] scores;
@@ -26,9 +24,8 @@ public class DijkstraRouter extends AbstractRoutingAlgorithm {
         visited = new boolean[width][height];
         scores = new double[width][height];
         sourceCells = new IndexedPoint[width][height];
-        scores[destination.getX()][destination.getY()] = START_SCORE;
         visitQueue.clear();
-        visitQueue.add(new PointToVisit(START_SCORE, destination));
+        visitQueue.add(new PointToVisit(0.0, destination));
 
         while (!visitQueue.isEmpty()) {
             IndexedPoint point = visitQueue.poll().getLocation();
@@ -37,7 +34,7 @@ public class DijkstraRouter extends AbstractRoutingAlgorithm {
             }
             visited[point.getX()][point.getY()] = true;
             if (tree.contains(point.getX(), point.getY())) {
-                totalCost += scores[point.getX()][point.getY()] - START_SCORE;
+                totalCost += scores[point.getX()][point.getY()];
                 return buildPath(tree, point, sourceCells);
             }
 

@@ -146,28 +146,6 @@ public class IndexedCoordinates {
     }
 
     /**
-     * Return true if the interval is occupied by some value.
-     *
-     * @param from
-     *            lowest border interval
-     * @param to
-     *            highest border interval
-     * @return true if interval contains a value, false otherwise
-     */
-    public boolean isIntervalOccupied(double from, double to) {
-        assert from <= to : "the interval borders must be provided from lower to higher";
-
-        Double minBorder = values.ceilingKey(from - THRESHOLD);
-        Double maxBorder = values.floorKey(to + THRESHOLD);
-
-        if (minBorder == null || maxBorder == null) {
-            return false;
-        }
-
-        return minBorder <= maxBorder;
-    }
-
-    /**
      * Return the indices covered by the given interval.
      *
      * @param from

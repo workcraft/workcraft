@@ -47,12 +47,9 @@ public class Route {
         Set<Point> result = new HashSet<>();
         for (Line segment : getSegments()) {
             for (Line otherSegment : other.getSegments()) {
-                if (segment.isHorizontal() && otherSegment.isVertical()) {
-                    addCrossing(segment, otherSegment, result);
-                }
-                if (segment.isVertical() && otherSegment.isHorizontal()) {
-                    addCrossing(otherSegment, segment, result);
-                }
+                // Only one of these can be found, as a horizontal line has no height and a vertical one no width
+                addCrossing(segment, otherSegment, result);
+                addCrossing(otherSegment, segment, result);
             }
         }
         return result;
