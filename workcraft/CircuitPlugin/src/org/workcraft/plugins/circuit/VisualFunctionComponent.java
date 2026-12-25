@@ -30,8 +30,10 @@ import java.awt.event.KeyEvent;
 import java.awt.geom.*;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 @DisplayName("Function Component")
 @Hotkey(KeyEvent.VK_F)
@@ -311,9 +313,9 @@ public class VisualFunctionComponent extends VisualCircuitComponent {
             AffineTransform at = new AffineTransform();
             AffineTransform bt = new AffineTransform();
             VisualContact mainOutput = getMainVisualOutput();
-            if (mainOutput != null) {
-                Direction direction = mainOutput.getDirection();
-                at = direction != null ? direction.getTransform() : new AffineTransform();
+            Direction direction = mainOutput != null ? mainOutput.getDirection() : null;
+            if (direction != null) {
+                at = direction.getTransform();
             }
 
             double boxMinX = res.getBoundingBox().getMinX();
@@ -346,7 +348,42 @@ public class VisualFunctionComponent extends VisualCircuitComponent {
                     contact.setTransform(ct);
                 }
             }
+            if (direction != null) {
+                for (VisualContact input : getVisualInputs()) {
+                    input.setDirection(direction.flip());
+                }
+            }
         }
+    }
+
+    @Override
+    public void rotateClockwise() {
+        transformContacts(super::rotateClockwise, Direction::rotateClockwise);
+    }
+
+    @Override
+    public void rotateCounterclockwise() {
+        transformContacts(super::rotateCounterclockwise, Direction::rotateCounterclockwise);
+    }
+
+    @Override
+    public void flipHorizontal() {
+        transformContacts(super::flipHorizontal, Direction::flipHorizontal);
+    }
+
+    @Override
+    public void flipVertical() {
+        transformContacts(super::flipVertical, Direction::flipVertical);
+    }
+
+    private void transformContacts(Runnable transformation, UnaryOperator<Direction> directionTransformation) {
+        Map<VisualContact, Direction> directions = new LinkedHashMap<>();
+        for (VisualContact contact : getVisualContacts()) {
+            directions.put(contact, directionTransformation.apply(contact.getDirection()));
+        }
+        transformation.run();
+        // Directions derived from the positions are wrong while only some of the contacts are moved
+        directions.forEach(VisualContact::setDirection);
     }
 
     @Override

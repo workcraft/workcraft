@@ -7,7 +7,6 @@ import org.workcraft.gui.tools.Decoration;
 import org.workcraft.observation.*;
 import org.workcraft.plugins.builtin.settings.SignalCommonSettings;
 import org.workcraft.plugins.circuit.Contact.IOType;
-import org.workcraft.plugins.circuit.renderers.ComponentRenderingResult.RenderType;
 import org.workcraft.plugins.circuit.tools.CycleDecoration;
 import org.workcraft.plugins.circuit.tools.StateDecoration;
 import org.workcraft.plugins.circuit.utils.CircuitUtils;
@@ -494,7 +493,7 @@ public class VisualContact extends VisualComponent implements StateObserver, Cus
     @Override
     public void rotateClockwise() {
         if (getParent() instanceof VisualFunctionComponent component) {
-            if (component.getRenderType() == RenderType.BOX) {
+            if (component.getRenderingResult() == null) {
                 AffineTransform rotateTransform = new AffineTransform();
                 rotateTransform.quadrantRotate(1);
                 Point2D pos = rotateTransform.transform(getPosition(), null);
@@ -508,7 +507,7 @@ public class VisualContact extends VisualComponent implements StateObserver, Cus
     @Override
     public void rotateCounterclockwise() {
         if (getParent() instanceof VisualFunctionComponent component) {
-            if (component.getRenderType() == RenderType.BOX) {
+            if (component.getRenderingResult() == null) {
                 AffineTransform rotateTransform = new AffineTransform();
                 rotateTransform.quadrantRotate(-1);
                 Point2D pos = rotateTransform.transform(getPosition(), null);
@@ -522,7 +521,7 @@ public class VisualContact extends VisualComponent implements StateObserver, Cus
     @Override
     public void flipHorizontal() {
         if (getParent() instanceof VisualFunctionComponent component) {
-            if (component.getRenderType() == RenderType.BOX) {
+            if (component.getRenderingResult() == null) {
                 setX(-getX());
             }
         }
@@ -533,7 +532,7 @@ public class VisualContact extends VisualComponent implements StateObserver, Cus
     @Override
     public void flipVertical() {
         if (getParent() instanceof VisualFunctionComponent component) {
-            if (component.getRenderType() == RenderType.BOX) {
+            if (component.getRenderingResult() == null) {
                 setY(-getY());
             }
         }
