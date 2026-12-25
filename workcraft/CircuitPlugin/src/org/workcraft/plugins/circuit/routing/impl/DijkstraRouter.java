@@ -6,64 +6,39 @@ import org.workcraft.plugins.circuit.routing.basic.PointToVisit;
 import java.util.List;
 import java.util.PriorityQueue;
 
+/**
+ * Searches from the destination for the nearest point of the tree. The cells that promise the lowest total cost are
+ * visited first (A* search).
+ */
 public class DijkstraRouter extends AbstractRoutingAlgorithm {
 
     private static final double START_SCORE = 1.0;
-    private static final double INITIAL_EXTRA_COST = 20.0;
-    private static final double EXTRA_COST_FACTOR = 4.0;
+
+    private final PriorityQueue<PointToVisit> visitQueue = new PriorityQueue<>();
 
     private double[][] scores;
     private boolean[][] visited;
 
     private IndexedPoint[][] sourceCells;
 
-    private RouteTree tree;
-    private IndexedPoint destination;
-
-    private double maxCost;
-    private boolean isLimited;
-
-    /**
-     * Finds the route within a cost limit, which is raised until the route is found. The limit only leaves out the
-     * cells that cannot be on a route of that cost, therefore the result is the same as without it.
-     */
     @Override
     protected List<IndexedPoint> findPathOrNull(RouteTree tree, IndexedPoint destination) {
-        this.tree = tree;
-        this.destination = destination;
-        double minCost = START_SCORE + analyser.getMinCostToTree(destination.getX(), destination.getY());
-        double extraCost = INITIAL_EXTRA_COST;
-        maxCost = minCost + extraCost;
-        IndexedPoint reachedPoint = solveOrNull();
-        while ((reachedPoint == null) && isLimited) {
-            extraCost *= EXTRA_COST_FACTOR;
-            maxCost = minCost + extraCost;
-            reachedPoint = solveOrNull();
-        }
-        return (reachedPoint == null) ? null : buildPath(tree, reachedPoint, sourceCells);
-    }
-
-    /**
-     * Returns the reached point of the tree, or null if there is none.
-     */
-    private IndexedPoint solveOrNull() {
         visited = new boolean[width][height];
         scores = new double[width][height];
         sourceCells = new IndexedPoint[width][height];
-        isLimited = false;
-        final PriorityQueue<PointToVisit> visitQueue = new PriorityQueue<>();
+        scores[destination.getX()][destination.getY()] = START_SCORE;
+        visitQueue.clear();
         visitQueue.add(new PointToVisit(START_SCORE, destination));
 
         while (!visitQueue.isEmpty()) {
-            final PointToVisit visitPoint = visitQueue.poll();
-            IndexedPoint point = visitPoint.getLocation();
+            IndexedPoint point = visitQueue.poll().getLocation();
             if (visited[point.getX()][point.getY()]) {
                 continue;
             }
             visited[point.getX()][point.getY()] = true;
             if (tree.contains(point.getX(), point.getY())) {
-                totalCost += visitPoint.getScore() - START_SCORE;
-                return point;
+                totalCost += scores[point.getX()][point.getY()] - START_SCORE;
+                return buildPath(tree, point, sourceCells);
             }
 
             IndexedPoint lastPoint = sourceCells[point.getX()][point.getY()];
@@ -71,24 +46,22 @@ public class DijkstraRouter extends AbstractRoutingAlgorithm {
                 lastPoint = point;
             }
 
-            checkDirection(visitQueue, visitPoint.getScore(), lastPoint, point, 1, 0);
-            checkDirection(visitQueue, visitPoint.getScore(), lastPoint, point, -1, 0);
-            checkDirection(visitQueue, visitPoint.getScore(), lastPoint, point, 0, 1);
-            checkDirection(visitQueue, visitPoint.getScore(), lastPoint, point, 0, -1);
+            checkDirection(lastPoint, point, 1, 0);
+            checkDirection(lastPoint, point, -1, 0);
+            checkDirection(lastPoint, point, 0, 1);
+            checkDirection(lastPoint, point, 0, -1);
         }
         return null;
     }
 
-    private void checkDirection(PriorityQueue<PointToVisit> visitQueue, double score, IndexedPoint lastPoint,
-            IndexedPoint point, int dx, int dy) {
-
+    private void checkDirection(IndexedPoint lastPoint, IndexedPoint point, int dx, int dy) {
         final int newX = point.getX() + dx;
         final int newY = point.getY() + dy;
         if ((newX < 0) || (newX >= width) || (newY < 0) || (newY >= height) || visited[newX][newY]) {
             return;
         }
 
-        double newScore = score + analyser.getMovementCost(
+        double newScore = scores[point.getX()][point.getY()] + analyser.getMovementCost(
                 lastPoint.getX(), lastPoint.getY(), point.getX(), point.getY(), dx, dy);
 
         if ((newScore == Double.POSITIVE_INFINITY)
@@ -96,13 +69,10 @@ public class DijkstraRouter extends AbstractRoutingAlgorithm {
 
             return;
         }
-        if (newScore + analyser.getMinCostToTree(newX, newY) > maxCost) {
-            isLimited = true;
-            return;
-        }
         scores[newX][newY] = newScore;
         sourceCells[newX][newY] = point;
-        visitQueue.add(new PointToVisit(newScore, IndexedPoint.create(newX, newY)));
+        double minTotalScore = newScore + analyser.getMinCostToTree(newX, newY);
+        visitQueue.add(new PointToVisit(minTotalScore, IndexedPoint.create(newX, newY)));
     }
 
 }

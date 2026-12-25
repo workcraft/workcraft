@@ -28,8 +28,7 @@ public class RouteTree {
     }
 
     public boolean contains(int x, int y) {
-        // Most points are outside the area of the tree, and the map is slow
-        return (getNearestX(x) == x) && (getNearestY(y) == y) && pointToPrevious.containsKey(IndexedPoint.create(x, y));
+        return pointToPrevious.containsKey(IndexedPoint.create(x, y));
     }
 
     public boolean hasRoutes() {

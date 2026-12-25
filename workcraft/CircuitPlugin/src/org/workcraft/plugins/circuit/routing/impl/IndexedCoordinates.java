@@ -14,7 +14,7 @@ public class IndexedCoordinates {
     private final TreeMap<Double, Coordinate> values = new TreeMap<>();
     private final Collection<Coordinate> readOnlyValues = Collections.unmodifiableCollection(values.values());
 
-    private final SortedMap<Coordinate, Integer> toIndex = new TreeMap<>();
+    private final Map<Double, Integer> toIndex = new HashMap<>();
     private Coordinate[] toCoordinate;
 
     private final Set<Double> accessibleValues = new HashSet<>();
@@ -137,7 +137,7 @@ public class IndexedCoordinates {
         toCoordinate = new Coordinate[values.size()];
         int idx = 0;
         for (Coordinate coordinate : values.values()) {
-            toIndex.put(coordinate, idx);
+            toIndex.put(coordinate.getValue(), idx);
             toCoordinate[idx] = coordinate;
             idx++;
         }
@@ -193,7 +193,7 @@ public class IndexedCoordinates {
             return null;
         }
 
-        return new IndexedInterval(toIndex.get(values.get(minBorder)), toIndex.get(values.get(maxBorder)));
+        return new IndexedInterval(toIndex.get(minBorder), toIndex.get(maxBorder));
     }
 
     /**
@@ -223,7 +223,7 @@ public class IndexedCoordinates {
             return null;
         }
 
-        return new IndexedInterval(toIndex.get(values.get(minBorder)), toIndex.get(values.get(maxBorder)));
+        return new IndexedInterval(toIndex.get(minBorder), toIndex.get(maxBorder));
     }
 
     /**
