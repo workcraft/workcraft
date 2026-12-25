@@ -51,12 +51,14 @@ public class CircuitLayoutCommand extends AbstractLayoutCommand {
     @Override
     public boolean layout(VisualModel model, ProgressMonitor<?> monitor) {
         if (model instanceof VisualCircuit circuit) {
-            prepareConnections(circuit);
             // Replicas are as wide as their names, which have no size until drawn
             circuit.getVisualReplicaContacts().forEach(replica -> ModelUtils.refreshBoundingBox(circuit, replica));
+            // Comments next to wires are recognised before the wires are straightened
+            ComponentPlacer placer = new ComponentPlacer(circuit);
+            prepareConnections(circuit);
             if (!skipLayoutPlacement()) {
                 setContactOrientation(circuit);
-                new ComponentPlacer(circuit).place();
+                placer.place();
                 alignReplicas(circuit);
             }
             if (skipLayoutRouting()) {

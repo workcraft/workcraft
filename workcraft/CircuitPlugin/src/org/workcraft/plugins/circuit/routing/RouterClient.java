@@ -1,5 +1,7 @@
 package org.workcraft.plugins.circuit.routing;
 
+import org.workcraft.dom.visual.BoundingBoxHelper;
+import org.workcraft.dom.visual.VisualComment;
 import org.workcraft.dom.visual.VisualComponent;
 import org.workcraft.dom.visual.VisualNode;
 import org.workcraft.dom.visual.VisualTransformableNode;
@@ -11,15 +13,20 @@ import org.workcraft.plugins.circuit.VisualReplicaContact;
 import org.workcraft.plugins.circuit.routing.basic.*;
 import org.workcraft.plugins.circuit.routing.impl.RouterTask;
 import org.workcraft.types.TwoWayMap;
+import org.workcraft.utils.Hierarchy;
 
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.Collection;
 import java.util.Map.Entry;
 
 /**
  * The class creates the routing task and keeps association of VisualContacts with RouterPorts.
  */
 public class RouterClient {
+
+    /** How far from a pin a comment can be the name of its wire. */
+    private static final double MAX_WIRE_NAME_DISTANCE = 3.0;
 
     private final TwoWayMap<VisualContact, RouterPort> contactToRouterPortMap = new TwoWayMap<>();
 
@@ -61,6 +68,13 @@ public class RouterClient {
             }
         }
 
+        for (VisualComment comment : Hierarchy.getDescendantsOfType(circuit.getRoot(), VisualComment.class)) {
+            Rectangle2D bb = getBoundingBoxInRootSpace(comment, comment.getBoundingBoxInLocalSpace());
+            if (!isWireName(comment, bb, routerTask.getPorts())) {
+                routerTask.addRectangle(new Rectangle(bb.getX(), bb.getY(), bb.getWidth(), bb.getHeight()));
+            }
+        }
+
         for (Entry<VisualContact, RouterPort> entry: contactToRouterPortMap.entrySet()) {
             VisualContact srcContact = entry.getKey();
             if (srcContact.isDriven()) continue;
@@ -71,6 +85,20 @@ public class RouterClient {
             }
         }
         return routerTask;
+    }
+
+    /**
+     * Returns true for a comment of one line in front of a pin, as the wire of the pin should not go round its name.
+     */
+    private boolean isWireName(VisualComment comment, Rectangle2D bb, Collection<RouterPort> pins) {
+        // Include the space that wires leave above and below obstacles
+        Rectangle2D area = BoundingBoxHelper.expand(bb, 0.0, 1.0);
+        return !comment.getLabel().contains("|") && pins.stream().anyMatch(pin -> {
+            double x = pin.getLocation().getX();
+            double y = pin.getLocation().getY();
+            return area.intersectsLine(x, y, x + MAX_WIRE_NAME_DISTANCE * pin.getDirection().getDx(),
+                    y + MAX_WIRE_NAME_DISTANCE * pin.getDirection().getDy());
+        });
     }
 
     private Rectangle2D getBoundingBoxInRootSpace(VisualComponent component) {

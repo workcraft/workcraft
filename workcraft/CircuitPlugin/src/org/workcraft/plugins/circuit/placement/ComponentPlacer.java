@@ -19,8 +19,8 @@ import java.util.stream.IntStream;
 
 /**
  * Places components in layers, from input ports to output ports. Components of a layer are ordered and aligned by
- * their connections. The space between layers and components depends on the number of wires that need it. Joints must
- * be dissolved first.
+ * their connections. The space between layers and components depends on the number of wires that need it. It must be
+ * created before the wires are changed. Joints must be dissolved before placing.
  */
 public class ComponentPlacer {
 
@@ -60,13 +60,16 @@ public class ComponentPlacer {
     private final Map<ComponentBlock, List<Wire>> blockToWires = new LinkedHashMap<>();
     private final List<List<ComponentBlock>> layers = new ArrayList<>();
     private final Map<ComponentBlock, Double> wireSpaces = new HashMap<>();
+    private final CommentPlacer commentPlacer;
 
     public ComponentPlacer(VisualCircuit circuit) {
         this.circuit = circuit;
+        commentPlacer = new CommentPlacer(circuit);
     }
 
     public void place() {
         createBlocks();
+        commentPlacer.reserveSpace(componentToBlock);
         addReplicas();
         createWires();
         createLayers();
@@ -78,6 +81,7 @@ public class ComponentPlacer {
         alignBlocks();
         closeEmptyBands();
         placeLayers();
+        commentPlacer.place();
     }
 
     private void createBlocks() {

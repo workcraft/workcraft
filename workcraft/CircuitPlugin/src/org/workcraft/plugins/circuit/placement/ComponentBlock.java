@@ -1,5 +1,6 @@
 package org.workcraft.plugins.circuit.placement;
 
+import org.workcraft.dom.visual.BoundingBoxHelper;
 import org.workcraft.dom.visual.TransformHelper;
 import org.workcraft.dom.visual.VisualComponent;
 import org.workcraft.plugins.circuit.VisualContact;
@@ -29,9 +30,7 @@ class ComponentBlock {
 
     void addComponent(VisualComponent component, Point2D offset) {
         componentOffsets.put(component, offset);
-        Rectangle2D bb = getBounds(component);
-        bounds.add(new Rectangle2D.Double(bb.getX() + offset.getX(), bb.getY() + offset.getY(),
-                bb.getWidth(), bb.getHeight()));
+        addSpace(component, getBounds(component));
     }
 
     static Rectangle2D getBounds(VisualComponent component) {
@@ -73,6 +72,13 @@ class ComponentBlock {
     void addReplica(VisualContact contact, double width) {
         Point2D offset = getContactOffset(contact);
         bounds.add(offset.getX() - width, offset.getY());
+    }
+
+    /**
+     * Reserves space at the given position relative to the component.
+     */
+    void addSpace(VisualComponent component, Rectangle2D area) {
+        bounds.add(BoundingBoxHelper.move(area, componentOffsets.get(component)));
     }
 
     void placeComponents(double x) {
