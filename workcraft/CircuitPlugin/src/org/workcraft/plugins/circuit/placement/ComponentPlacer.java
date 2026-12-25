@@ -1,8 +1,12 @@
 package org.workcraft.plugins.circuit.placement;
 
+import org.workcraft.dom.Node;
+import org.workcraft.dom.visual.BoundingBoxHelper;
 import org.workcraft.dom.visual.TransformHelper;
 import org.workcraft.dom.visual.VisualComponent;
+import org.workcraft.dom.visual.VisualGroup;
 import org.workcraft.dom.visual.VisualNode;
+import org.workcraft.dom.visual.VisualPage;
 import org.workcraft.plugins.circuit.CircuitLayoutSettings;
 import org.workcraft.plugins.circuit.VisualCircuit;
 import org.workcraft.plugins.circuit.VisualCircuitComponent;
@@ -28,6 +32,10 @@ public class ComponentPlacer {
     private static final double BASIC_GATE_OFFSET = 2.5;
     private static final double BASIC_GATE_SPACING = 1.0;
     private static final double REPLICA_OFFSET = 0.5;
+    /** The frame of a page is drawn slightly outside of its components. */
+    private static final double PAGE_MARGIN = 0.25;
+    /** Pages are stacked if the circuit is wider than this relative to its height. */
+    private static final double MAX_ASPECT_RATIO = 3.0;
     /** Two routing steps for each wire between layers, so that wires do not run close to each other. */
     private static final double LAYER_WIRE_SPACING = 1.0;
     private static final double COMPONENT_WIRE_SPACING = 0.5;
@@ -56,6 +64,7 @@ public class ComponentPlacer {
     }
 
     private final VisualCircuit circuit;
+    private final Node container;
     private final Map<VisualComponent, ComponentBlock> componentToBlock = new LinkedHashMap<>();
     private final Map<ComponentBlock, List<Wire>> blockToWires = new LinkedHashMap<>();
     private final List<List<ComponentBlock>> layers = new ArrayList<>();
@@ -63,42 +72,81 @@ public class ComponentPlacer {
     private final CommentPlacer commentPlacer;
 
     public ComponentPlacer(VisualCircuit circuit) {
+        this(circuit, circuit.getRoot(), new CommentPlacer(circuit));
+    }
+
+    private ComponentPlacer(VisualCircuit circuit, Node container, CommentPlacer commentPlacer) {
         this.circuit = circuit;
-        commentPlacer = new CommentPlacer(circuit);
+        this.container = container;
+        this.commentPlacer = commentPlacer;
     }
 
     public void place() {
+        commentPlacer.attachWireNames();
+        placeContainer();
+        commentPlacer.place();
+    }
+
+    private void placeContainer() {
+        createPageBlocks();
         createBlocks();
         commentPlacer.reserveSpace(componentToBlock);
         addReplicas();
         createWires();
         createLayers();
-        if (isTallerThanWide()) {
+        if (getHeight(layers) > getWidth(layers)) {
             deepenLayers();
         }
+        stackPages();
         alignBlocks();
         reserveWireSpaces();
         alignBlocks();
         closeEmptyBands();
         placeLayers();
-        commentPlacer.place();
+    }
+
+    /**
+     * Places the components inside each page first, so that its frame has no other components.
+     */
+    private void createPageBlocks() {
+        for (Node node : container.getChildren()) {
+            if ((node instanceof VisualPage) || (node instanceof VisualGroup)) {
+                ComponentPlacer placer = new ComponentPlacer(circuit, node, commentPlacer);
+                placer.placeContainer();
+                Set<VisualComponent> components = placer.componentToBlock.keySet();
+                if (!components.isEmpty()) {
+                    Rectangle2D bounds = BoundingBoxHelper.expand(placer.getPlacedBounds(),
+                            2.0 * PAGE_MARGIN, 2.0 * PAGE_MARGIN);
+
+                    ComponentBlock block = new ComponentBlock(components, bounds);
+                    components.forEach(component -> componentToBlock.put(component, block));
+                }
+            }
+        }
+    }
+
+    private Rectangle2D getPlacedBounds() {
+        return getBlocks().stream()
+                .map(ComponentBlock::getPlacedBounds)
+                .reduce(BoundingBoxHelper::union)
+                .orElseThrow();
     }
 
     private void createBlocks() {
         Map<VisualCircuitComponent, Map<VisualContact, VisualCircuitComponent>> basicGates = new LinkedHashMap<>();
         Set<VisualCircuitComponent> components = new LinkedHashSet<>(
-                Hierarchy.getDescendantsOfType(circuit.getRoot(), VisualCircuitComponent.class));
+                Hierarchy.getChildrenOfType(container, VisualCircuitComponent.class));
 
         for (VisualCircuitComponent component : List.copyOf(components)) {
             VisualContact drivenPin = getOnlyDrivenPinOrNull(component);
             if ((drivenPin != null) && (drivenPin.getParent() instanceof VisualCircuitComponent drivenComponent)
-                    && !isBasicGate(drivenComponent)) {
+                    && !isBasicGate(drivenComponent) && components.contains(drivenComponent)) {
 
                 basicGates.computeIfAbsent(drivenComponent, key -> new LinkedHashMap<>()).put(drivenPin, component);
                 components.remove(component);
             }
         }
-        for (VisualContact port : circuit.getVisualPorts()) {
+        for (VisualContact port : Hierarchy.getChildrenOfType(container, VisualContact.class, VisualContact::isPort)) {
             componentToBlock.put(port, new ComponentBlock(port));
         }
         for (VisualCircuitComponent component : components) {
@@ -112,8 +160,8 @@ public class ComponentPlacer {
         for (VisualReplicaContact replica : circuit.getVisualReplicaContacts()) {
             double width = replica.getBoundingBoxInLocalSpace().getWidth() + REPLICA_OFFSET;
             for (VisualNode node : circuit.getPostset(replica)) {
-                if (node instanceof VisualContact contact) {
-                    getBlock(contact).addReplica(contact, width);
+                if ((node instanceof VisualContact contact) && (getBlockOrNull(contact) != null)) {
+                    getBlockOrNull(contact).addReplica(contact, width);
                 }
             }
         }
@@ -157,11 +205,12 @@ public class ComponentPlacer {
             blockToWires.put(block, new ArrayList<>());
         }
         for (VisualContact driver : circuit.getVisualDrivers()) {
-            ComponentBlock driverBlock = getBlock(driver);
+            ComponentBlock driverBlock = getBlockOrNull(driver);
+            if (driverBlock == null) continue;
             double driverOffset = driverBlock.getContactOffset(driver).getY();
             for (VisualContact driven : CircuitUtils.findWiredContacts(circuit, driver)) {
-                ComponentBlock drivenBlock = getBlock(driven);
-                if (driverBlock != drivenBlock) {
+                ComponentBlock drivenBlock = getBlockOrNull(driven);
+                if ((drivenBlock != null) && (driverBlock != drivenBlock)) {
                     double drivenOffset = drivenBlock.getContactOffset(driven).getY();
                     blockToWires.get(driverBlock).add(new Wire(true, driverOffset, drivenBlock, drivenOffset));
                     blockToWires.get(drivenBlock).add(new Wire(false, drivenOffset, driverBlock, driverOffset));
@@ -170,7 +219,7 @@ public class ComponentPlacer {
         }
     }
 
-    private ComponentBlock getBlock(VisualContact contact) {
+    private ComponentBlock getBlockOrNull(VisualContact contact) {
         return componentToBlock.get(contact.isPort() ? contact : (VisualComponent) contact.getParent());
     }
 
@@ -207,19 +256,20 @@ public class ComponentPlacer {
         addLayer(outputPorts);
     }
 
-    private boolean isTallerThanWide() {
-        double width = 0.0;
-        double height = 0.0;
-        for (List<ComponentBlock> layer : layers) {
-            width += CircuitLayoutSettings.getSpacingHorizontal() + layer.stream()
-                    .mapToDouble(block -> block.getBounds().getWidth())
-                    .max().orElse(0.0);
+    private static double getWidth(List<List<ComponentBlock>> layers) {
+        return layers.stream()
+                .mapToDouble(layer -> CircuitLayoutSettings.getSpacingHorizontal() + layer.stream()
+                        .mapToDouble(block -> block.getBounds().getWidth())
+                        .max().orElse(0.0))
+                .sum();
+    }
 
-            height = Math.max(height, layer.stream()
-                    .mapToDouble(block -> block.getBounds().getHeight() + CircuitLayoutSettings.getSpacingVertical())
-                    .sum());
-        }
-        return height > width;
+    private static double getHeight(List<List<ComponentBlock>> layers) {
+        return layers.stream()
+                .mapToDouble(layer -> layer.stream()
+                        .mapToDouble(block -> block.getBounds().getHeight() + CircuitLayoutSettings.getSpacingVertical())
+                        .sum())
+                .max().orElse(0.0);
     }
 
     /**
@@ -243,6 +293,36 @@ public class ComponentPlacer {
         List<List<ComponentBlock>> componentLayers = layers.subList(firstIndex, Math.max(firstIndex, lastIndex));
         componentLayers.clear();
         componentLayers.addAll(depthToLayer.values());
+    }
+
+    /**
+     * Joins neighbouring layers with pages, as a chain of pages is much wider than a chain of components.
+     */
+    private void stackPages() {
+        while (getWidth(layers) > MAX_ASPECT_RATIO * getHeight(layers)) {
+            Optional<List<List<ComponentBlock>>> narrowestLayers = IntStream.range(1, layers.size())
+                    .filter(i -> hasPage(layers.get(i - 1)) && hasPage(layers.get(i)))
+                    .mapToObj(this::joinWithPreviousLayer)
+                    .min(Comparator.comparingDouble(ComponentPlacer::getWidth));
+
+            if (narrowestLayers.isEmpty()) {
+                return;
+            }
+            layers.clear();
+            layers.addAll(narrowestLayers.get());
+        }
+    }
+
+    private List<List<ComponentBlock>> joinWithPreviousLayer(int index) {
+        List<List<ComponentBlock>> result = new ArrayList<>(layers);
+        List<ComponentBlock> layer = new ArrayList<>(layers.get(index - 1));
+        layer.addAll(result.remove(index));
+        result.set(index - 1, layer);
+        return result;
+    }
+
+    private static boolean hasPage(List<ComponentBlock> layer) {
+        return layer.stream().anyMatch(block -> block.getMainComponent() == null);
     }
 
     private Map<ComponentBlock, Integer> getLayerIndices() {
@@ -393,7 +473,7 @@ public class ComponentPlacer {
     }
 
     /**
-     * Brings together the parts of the circuit that are not connected, as nothing else keeps them close.
+     * Brings together the parts of the circuit with only wires between them, as they can move apart while aligned.
      */
     private void closeEmptyBands() {
         List<ComponentBlock> blocks = new ArrayList<>(getBlocks());
@@ -412,13 +492,8 @@ public class ComponentPlacer {
         positions.forEach(ComponentBlock::setY);
     }
 
-    /**
-     * The top of the block and its wires. A wire going down is counted for the block at its other end.
-     */
     private double getTop(ComponentBlock block) {
-        return Math.min(block.getY() + block.getBounds().getMinY(), blockToWires.get(block).stream()
-                .mapToDouble(Wire::getOtherY)
-                .min().orElse(Double.POSITIVE_INFINITY));
+        return block.getY() + block.getBounds().getMinY();
     }
 
     private double getBottom(ComponentBlock block) {

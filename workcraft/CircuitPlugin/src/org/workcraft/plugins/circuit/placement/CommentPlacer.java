@@ -18,8 +18,8 @@ import java.util.*;
 
 /**
  * Keeps comments next to their nearest components. Those far from all components are moved to the driver pin, if they
- * are next to a wire, or above or below the circuit otherwise, e.g. titles. It must be created before the layout
- * changes components and wires.
+ * are next to a wire, or above or below the circuit otherwise, e.g. titles. Comments inside a page stay close to its
+ * components, so that its frame is not stretched. It must be created before the layout changes components and wires.
  */
 class CommentPlacer {
 
@@ -53,14 +53,12 @@ class CommentPlacer {
         Rectangle2D area = getArea();
         for (VisualComment comment : comments) {
             VisualComponent component = getNearestComponentOrNull(comment);
-            VisualContact driver = (component == null) ? getDriverOfNearestWireOrNull(comment) : null;
-            if (component != null) {
-                Point2D offset = new Point2D.Double(comment.getRootSpaceX() - component.getRootSpaceX(),
-                        comment.getRootSpaceY() - component.getRootSpaceY());
-
-                attachments.put(comment, new Attachment(component, offset));
-            } else if (driver != null) {
+            boolean isNear = (component != null) && (getDistance(comment, component) < MAX_ATTACHED_DISTANCE);
+            VisualContact driver = isNear ? null : getDriverOfNearestWireOrNull(comment);
+            if (driver != null) {
                 wireNameToDriver.put(comment, driver);
+            } else if (isNear || ((component != null) && (comment.getParent() != circuit.getRoot()))) {
+                attachments.put(comment, new Attachment(component, getNearOffset(comment, component)));
             } else if ((area != null) && (comment.getRootSpaceY() < area.getCenterY())) {
                 commentsAbove.add(comment);
             } else {
@@ -69,18 +67,24 @@ class CommentPlacer {
         }
     }
 
+    /**
+     * Returns the nearest component in the same page as the comment, or in the pages inside it.
+     */
     private VisualComponent getNearestComponentOrNull(VisualComment comment) {
-        Rectangle2D commentBounds = getCommentBounds(comment);
-        VisualComponent result = null;
-        double minDistance = MAX_ATTACHED_DISTANCE;
-        for (VisualComponent component : components) {
-            double distance = getDistance(commentBounds, getComponentBounds(component));
-            if (distance < minDistance) {
-                minDistance = distance;
-                result = component;
-            }
-        }
-        return result;
+        return components.stream()
+                .filter(component -> Hierarchy.isDescendant(component, comment.getParent()))
+                .min(Comparator.comparingDouble(component -> getDistance(comment, component)))
+                .orElse(null);
+    }
+
+    /**
+     * Returns the offset of the comment from the component, reduced if the comment is too far.
+     */
+    private static Point2D getNearOffset(VisualComment comment, VisualComponent component) {
+        Point2D gap = getGap(getCommentBounds(comment), getComponentBounds(component));
+        double excess = Math.max(0.0, 1.0 - MAX_ATTACHED_DISTANCE / gap.distance(0.0, 0.0));
+        return new Point2D.Double(comment.getRootSpaceX() - component.getRootSpaceX() - excess * gap.getX(),
+                comment.getRootSpaceY() - component.getRootSpaceY() - excess * gap.getY());
     }
 
     private VisualContact getDriverOfNearestWireOrNull(VisualComment comment) {
@@ -104,26 +108,42 @@ class CommentPlacer {
             return null;
         }
         Contact driver = CircuitUtils.findDriver(circuit.getMathModel(), nearestConnection.getReferencedConnection(), false);
-        return circuit.getVisualComponent(driver, VisualContact.class);
+        VisualContact result = circuit.getVisualComponent(driver, VisualContact.class);
+        return Hierarchy.isDescendant(result, comment.getParent()) ? result : null;
+    }
+
+    private static double getDistance(VisualComment comment, VisualComponent component) {
+        return getDistance(getCommentBounds(comment), getComponentBounds(component));
+    }
+
+    private static double getDistance(Rectangle2D first, Rectangle2D second) {
+        return getGap(first, second).distance(0.0, 0.0);
     }
 
     /**
-     * Returns the distance between the closest points of the borders.
+     * Returns the vector between the closest points of the borders, from the second rectangle to the first one.
      */
-    private static double getDistance(Rectangle2D first, Rectangle2D second) {
-        double dx = Math.max(first.getMinX() - second.getMaxX(), second.getMinX() - first.getMaxX());
-        double dy = Math.max(first.getMinY() - second.getMaxY(), second.getMinY() - first.getMaxY());
-        return Math.hypot(Math.max(dx, 0.0), Math.max(dy, 0.0));
+    private static Point2D getGap(Rectangle2D first, Rectangle2D second) {
+        return new Point2D.Double(
+                Math.max(first.getMinX() - second.getMaxX(), 0.0) - Math.max(second.getMinX() - first.getMaxX(), 0.0),
+                Math.max(first.getMinY() - second.getMaxY(), 0.0) - Math.max(second.getMinY() - first.getMaxY(), 0.0));
     }
 
     /**
      * Reserves space for the comments in the blocks of their components.
      */
     void reserveSpace(Map<VisualComponent, ComponentBlock> componentToBlock) {
+        attachments.forEach((comment, attachment) -> {
+            ComponentBlock block = componentToBlock.get(attachment.component());
+            if (block != null) {
+                block.addSpace(attachment.component(),
+                        BoundingBoxHelper.move(comment.getBoundingBoxInLocalSpace(), attachment.offset()));
+            }
+        });
+    }
+
+    void attachWireNames() {
         wireNameToDriver.forEach(this::attachWireName);
-        attachments.forEach((comment, attachment) -> componentToBlock.get(attachment.component()).addSpace(
-                attachment.component(),
-                BoundingBoxHelper.move(comment.getBoundingBoxInLocalSpace(), attachment.offset())));
     }
 
     /**

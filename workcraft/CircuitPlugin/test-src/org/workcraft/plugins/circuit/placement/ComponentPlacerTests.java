@@ -465,6 +465,23 @@ class ComponentPlacerTests {
         Assertions.assertTrue(Math.abs(component1.getY() + port.getY()) < 5.0);
     }
 
+    @Test
+    void partsWithCommonWireStayCloseTest() throws InvalidConnectionException {
+        VisualContact port1 = createPort("in1", Contact.IOType.INPUT);
+        VisualContact port2 = createPort("in2", Contact.IOType.INPUT);
+        VisualContact port3 = createPort("in3", Contact.IOType.INPUT);
+        // Two components of the same layer move away together, as one drives another
+        VisualFunctionComponent component1 = createComponent(port3, port2);
+        VisualFunctionComponent component2 = createComponent(port3, port1);
+        VisualFunctionComponent component3 = createComponent(port2, component1.getFirstVisualOutput());
+        circuit.connect(component3.getFirstVisualOutput(), createPort("out1", Contact.IOType.OUTPUT));
+        circuit.connect(component2.getFirstVisualOutput(), createPort("out2", Contact.IOType.OUTPUT));
+        circuit.connect(component1.getFirstVisualOutput(), createPort("out3", Contact.IOType.OUTPUT));
+        new ComponentPlacer(circuit).place();
+        Assertions.assertTrue(Math.abs(component1.getY() - component2.getY()) < 10.0);
+        assertNoOverlaps(List.of(component1, component2, component3));
+    }
+
     private VisualContact createPort(String name, Contact.IOType type) {
         return circuit.getOrCreatePort(name, type);
     }
