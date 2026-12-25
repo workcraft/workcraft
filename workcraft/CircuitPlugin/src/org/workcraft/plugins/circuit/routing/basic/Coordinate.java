@@ -1,12 +1,10 @@
 package org.workcraft.plugins.circuit.routing.basic;
 
 public final class Coordinate implements Comparable<Coordinate> {
-    private final CoordinateOrientation orientation;
     private final boolean accessible;
     private final double value;
 
-    public Coordinate(CoordinateOrientation orientation, boolean accessible, double value) {
-        this.orientation = orientation;
+    public Coordinate(boolean accessible, double value) {
         this.accessible = accessible;
         this.value = value;
     }
@@ -16,7 +14,6 @@ public final class Coordinate implements Comparable<Coordinate> {
         int prime = 31;
         int result = 1;
         result = prime * result + (isAccessible() ? 1231 : 1237);
-        result = prime * result + ((getOrientation() == null) ? 0 : getOrientation().hashCode());
         long temp;
         temp = Double.doubleToLongBits(getValue());
         result = prime * result + (int) (temp ^ (temp >>> 32));
@@ -38,9 +35,6 @@ public final class Coordinate implements Comparable<Coordinate> {
         if (isAccessible() != other.isAccessible()) {
             return false;
         }
-        if (getOrientation() != other.getOrientation()) {
-            return false;
-        }
         if (Double.doubleToLongBits(getValue()) != Double.doubleToLongBits(other.getValue())) {
             return false;
         }
@@ -50,10 +44,6 @@ public final class Coordinate implements Comparable<Coordinate> {
     @Override
     public int compareTo(Coordinate other) {
         return Double.compare(getValue(), other.getValue());
-    }
-
-    public CoordinateOrientation getOrientation() {
-        return orientation;
     }
 
     public boolean isAccessible() {

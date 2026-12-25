@@ -1,7 +1,7 @@
 package org.workcraft.plugins.circuit.routing.impl;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -19,7 +19,7 @@ public class RouterTask {
 
     private final List<Rectangle> rectangles = new ArrayList<>();
     private final List<Line> segments = new ArrayList<>();
-    private final Set<RouterPort> ports = new HashSet<>();
+    private final Set<RouterPort> ports = new LinkedHashSet<>();
     private final Set<RouterConnection> connections = new TreeSet<>();
 
     public void addRectangle(Rectangle rec) {

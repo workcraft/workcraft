@@ -27,10 +27,10 @@ public class ConnectionHelper {
                 && (Math.abs(calcGradient(p1, p2, p3)) < SAME_ANCHOR_POINT_GRADIENT_THRESHOLD);
     }
 
-    private static boolean canBeAnchorPoint(Point2D locationInRootSpace, VisualConnection connection) {
+    private static boolean canBeAnchorPoint(Point2D locationInLocalSpace, VisualConnection connection) {
         Point2D first = connection.getFirstCenter();
         Point2D second = connection.getSecondCenter();
-        return areDifferentAnchorPoints(locationInRootSpace, first) && areDifferentAnchorPoints(locationInRootSpace, second);
+        return areDifferentAnchorPoints(locationInLocalSpace, first) && areDifferentAnchorPoints(locationInLocalSpace, second);
     }
 
     public static void straightenConnection(VisualConnection connection) {
@@ -42,8 +42,8 @@ public class ConnectionHelper {
         if ((connection != null) && (connection.getGraphic() instanceof Polyline polyline) && (locationsInRootSpace != null)) {
             AffineTransform rootToLocalTransform = TransformHelper.getTransformFromRoot(connection);
             for (Point2D locationInRootSpace : locationsInRootSpace) {
-                if (canBeAnchorPoint(locationInRootSpace, connection)) {
-                    Point2D locationInLocalSpace = rootToLocalTransform.transform(locationInRootSpace, null);
+                Point2D locationInLocalSpace = rootToLocalTransform.transform(locationInRootSpace, null);
+                if (canBeAnchorPoint(locationInLocalSpace, connection)) {
                     polyline.addControlPoint(locationInLocalSpace);
                 }
             }
@@ -55,8 +55,8 @@ public class ConnectionHelper {
             AffineTransform rootToLocalTransform = TransformHelper.getTransformFromRoot(connection);
             int segment = 0;
             for (Point2D locationInRootSpace : locationsInRootSpace) {
-                if (canBeAnchorPoint(locationInRootSpace, connection)) {
-                    Point2D locationInLocalSpace = rootToLocalTransform.transform(locationInRootSpace, null);
+                Point2D locationInLocalSpace = rootToLocalTransform.transform(locationInRootSpace, null);
+                if (canBeAnchorPoint(locationInLocalSpace, connection)) {
                     polyline.insertControlPointInSegment(locationInLocalSpace, segment++);
                 }
             }
@@ -152,7 +152,7 @@ public class ConnectionHelper {
         if (areAlignedAnchorPoints(predPos, midPos, succPos)) {
             midPos = null;
         }
-        if ((midPos == null) && areSameAnchorPoints(predPos, succPos)) {
+        if ((midPos == null) && !secondLocations.isEmpty() && areSameAnchorPoints(predPos, succPos)) {
             secondLocations.removeFirst();
         }
         if (midPos != null) {

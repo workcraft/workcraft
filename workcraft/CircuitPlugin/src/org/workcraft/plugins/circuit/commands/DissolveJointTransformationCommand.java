@@ -19,6 +19,7 @@ import org.workcraft.workspace.WorkspaceEntry;
 import java.awt.geom.Point2D;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.Set;
 
@@ -63,7 +64,7 @@ public class DissolveJointTransformationCommand extends AbstractTransformationCo
 
     @Override
     public Collection<VisualNode> collectNodes(VisualModel model) {
-        Collection<VisualNode> joints = new HashSet<>();
+        Collection<VisualNode> joints = new LinkedHashSet<>();
         if (model instanceof VisualCircuit circuit) {
             joints.addAll(Hierarchy.getDescendantsOfType(circuit.getRoot(), VisualJoint.class));
             Collection<VisualNode> selection = circuit.getSelection();
@@ -81,7 +82,7 @@ public class DissolveJointTransformationCommand extends AbstractTransformationCo
     @Override
     public void transformNode(VisualModel model, VisualNode node) {
         if ((model instanceof VisualCircuit circuit) && (node instanceof VisualJoint joint)) {
-            Set<VisualConnection> connections = new HashSet<>(model.getConnections(node));
+            Set<VisualConnection> connections = new LinkedHashSet<>(model.getConnections(node));
             VisualCircuitConnection predConnection = null;
             for (VisualConnection connection: connections) {
                 if (!(connection instanceof VisualCircuitConnection)) continue;

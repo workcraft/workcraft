@@ -2,7 +2,6 @@ package org.workcraft.plugins.circuit.routing.impl;
 
 import org.workcraft.plugins.circuit.routing.basic.CellState;
 import org.workcraft.plugins.circuit.routing.basic.IndexedPoint;
-import org.workcraft.plugins.circuit.routing.basic.PortDirection;
 import org.workcraft.plugins.circuit.routing.basic.RouterConnection;
 import org.workcraft.plugins.circuit.routing.basic.RouterPort;
 
@@ -11,28 +10,27 @@ import org.workcraft.plugins.circuit.routing.basic.RouterPort;
  * whether the movement is event possible.
  */
 public class CellAnalyser {
-    private final RouterCells cells;
 
-    private final int sizeX;
-    private final int sizeY;
+    private static final double BUSY_COST = 1000.0;
+    private static final double CROSSING_COST = 15.0;
+    private static final double CLOSE_COST_FACTOR = 0.5;
+
+    private final RouterCells cells;
 
     private final CoordinatesRegistry coordinatesRegistry;
 
+    private RouteTree tree;
     private IndexedPoint sourcePoint;
     private RouterPort sourcePort;
-    private PortDirection sourceDirection;
     private IndexedPoint destinationPoint;
-    private PortDirection destinationDirection;
+    private RouterPort destinationPort;
 
     public CellAnalyser(CoordinatesRegistry coordinatesRegistry) {
         this.coordinatesRegistry = coordinatesRegistry;
         cells = coordinatesRegistry.getRouterCells();
-
-        sizeX = cells.cells.length;
-        sizeY = (cells.cells.length > 0) ? cells.cells[0].length : 0;
     }
 
-    public boolean isMovementPossible(int x, int y, int dx, int dy) {
+    private boolean isMovementPossible(int x, int y, int dx, int dy) {
         assert sourcePoint != null && destinationPoint != null : "source and destination must be known";
         assert dx != 0 || dy != 0 : "Has to move in x or y direction";
         assert dx == 0 || dy == 0 : "Diagonal movement is not allowed";
@@ -41,9 +39,7 @@ public class CellAnalyser {
         final int targetX = x + dx;
         final int targetY = y + dy;
 
-        final boolean isOutsideBoundaries = targetX < 0 || targetX >= sizeX || targetY < 0 || targetY >= sizeY;
-
-        if (isOutsideBoundaries) {
+        if (cells.isForeignPin(targetX, targetY, sourcePort)) {
             return false;
         }
 
@@ -59,28 +55,8 @@ public class CellAnalyser {
             }
         }
 
-        if (targetX == sourcePoint.getX() && targetY == sourcePoint.getY()) {
-            if (sourceDirection != null) {
-                if (dx != -sourceDirection.getDx() || dy != -sourceDirection.getDy()) {
-                    return false;
-                }
-            }
-        }
-
-        if (x == destinationPoint.getX() && y == destinationPoint.getY()) {
-            if (destinationDirection != null) {
-                if (dx != destinationDirection.getDx() || dy != destinationDirection.getDy()) {
-                    return false;
-                }
-            }
-        }
-
         if (dx != 0) {
             if (isForeignHorizontalSource(targetX, targetY)) {
-                return false;
-            }
-
-            if (isSameHorizontalSource(x, y) && !isSameHorizontalSource(targetX, targetY)) {
                 return false;
             }
 
@@ -95,10 +71,6 @@ public class CellAnalyser {
 
         if (dy != 0) {
             if (isForeignVerticalSource(targetX, targetY)) {
-                return false;
-            }
-
-            if (isSameVerticalSource(x, y) && !isSameVerticalSource(targetX, targetY)) {
                 return false;
             }
 
@@ -151,9 +123,12 @@ public class CellAnalyser {
         return isBlocked || isPrivate;
     }
 
-    public Double getMovementCost(int lastX, int lastY, int x, int y, int dx, int dy) {
+    /**
+     * Returns the cost of moving to the neighbour cell inside the grid, or infinity if it is not possible.
+     */
+    public double getMovementCost(int lastX, int lastY, int x, int y, int dx, int dy) {
         if (!isMovementPossible(x, y, dx, dy)) {
-            return null;
+            return Double.POSITIVE_INFINITY;
         }
 
         double cost = 0;
@@ -161,7 +136,16 @@ public class CellAnalyser {
         int targetX = x + dx;
         int targetY = y + dy;
         if (cells.isMarked(targetX, targetY, CellState.BUSY)) {
-            cost += 1000.0;
+            cost += BUSY_COST;
+        }
+
+        // The first step from a pin follows its direction and is kept free for its net, unless there is no other way
+        if (isAgainstPins(x, y, dx, dy)) {
+            cost += BUSY_COST;
+        }
+
+        if ((dx != 0) ? isForeignVerticalSource(targetX, targetY) : isForeignHorizontalSource(targetX, targetY)) {
+            cost += CROSSING_COST;
         }
 
         final boolean hasTurned = (x - lastX) != dx || (y - lastY) != dy;
@@ -178,32 +162,66 @@ public class CellAnalyser {
             cost += 3.0;
         }
 
-        cost += coordinatesRegistry.getXCoords().getDistance(x, targetX);
-        cost += coordinatesRegistry.getYCoords().getDistance(y, targetY);
+        double distance = coordinatesRegistry.getXCoords().getDistance(x, targetX)
+                + coordinatesRegistry.getYCoords().getDistance(y, targetY);
 
-        return cost + 1.0;
+        // Wires use the free space instead of running next to each other
+        boolean isClose = isNextToForeignWire(targetX, targetY, dy, dx) || isNextToForeignWire(targetX, targetY, -dy, -dx);
+        return cost + distance * (isClose ? 1.0 + CLOSE_COST_FACTOR : 1.0);
     }
 
-    public double getHeuristicsCost(int x, int y) {
-        return 0;
+    /**
+     * Returns true if a wire of another net goes along the movement in the neighbour cell across it.
+     */
+    private boolean isNextToForeignWire(int x, int y, int acrossX, int acrossY) {
+        int nextX = x + acrossX;
+        int nextY = y + acrossY;
+        if ((nextX < 0) || (nextX >= coordinatesRegistry.getXCoords().size())
+                || (nextY < 0) || (nextY >= coordinatesRegistry.getYCoords().size())) {
+
+            return false;
+        }
+        return (acrossX == 0) ? isForeignHorizontalSource(nextX, nextY) : isForeignVerticalSource(nextX, nextY);
     }
 
-    public void initialise(RouterConnection connection) {
+    private boolean isAgainstPins(int x, int y, int dx, int dy) {
+        int targetX = x + dx;
+        int targetY = y + dy;
+        boolean isHorizontal = dx != 0;
+        int acrossPin = isHorizontal ? CellState.VERTICAL_PIN : CellState.HORIZONTAL_PIN;
+        return cells.isMarked(targetX, targetY, acrossPin)
+                || cells.isForeignPinExit(targetX, targetY, isHorizontal, sourcePort)
+                || isBehindPin(x, y, dx, dy, destinationPoint, destinationPort)
+                || isBehindPin(targetX, targetY, -dx, -dy, sourcePoint, sourcePort);
+    }
+
+    private static boolean isBehindPin(int x, int y, int dx, int dy, IndexedPoint pinPoint, RouterPort pin) {
+        return (x == pinPoint.getX()) && (y == pinPoint.getY())
+                && ((dx != pin.getDirection().getDx()) || (dy != pin.getDirection().getDy()));
+    }
+
+    /**
+     * Returns the cost of the shortest way to the area of the tree without turns and obstacles, so the actual cost
+     * is never less.
+     */
+    public double getMinCostToTree(int x, int y) {
+        int treeX = tree.getNearestX(x);
+        int treeY = tree.getNearestY(y);
+        if ((x == treeX) && (y == treeY)) {
+            return 0.0;
+        }
+        double cost = !tree.hasRoutes() && cells.isMarked(treeX, treeY, CellState.BUSY) ? BUSY_COST : 0.0;
+        return cost + coordinatesRegistry.getXCoords().getDistance(x, treeX)
+                + coordinatesRegistry.getYCoords().getDistance(y, treeY);
+    }
+
+    public void initialise(RouterConnection connection, RouteTree tree) {
+        this.tree = tree;
         sourcePoint = coordinatesRegistry.getIndexedCoordinate(connection.getSource().getLocation());
         destinationPoint = coordinatesRegistry.getIndexedCoordinate(connection.getDestination().getLocation());
 
-        sourceDirection = null;
-        destinationDirection = null;
-
-        if (connection.getSource().isFixedDirection()) {
-            sourceDirection = connection.getSource().getDirection();
-        }
-
-        if (connection.getDestination().isFixedDirection()) {
-            destinationDirection = connection.getDestination().getDirection();
-        }
-
         sourcePort = connection.getSource();
+        destinationPort = connection.getDestination();
     }
 
 }

@@ -17,4 +17,10 @@ public class CellState {
     /** Only allow vertical propagation for entering or exiting ports. */
     public static final int VERTICAL_PRIVATE = 16;
 
+    /** Too close to a horizontal pin for vertical propagation. */
+    public static final int HORIZONTAL_PIN = 32;
+
+    /** Too close to a vertical pin for horizontal propagation. */
+    public static final int VERTICAL_PIN = 64;
+
 }

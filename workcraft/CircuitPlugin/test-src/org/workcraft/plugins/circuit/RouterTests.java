@@ -20,8 +20,8 @@ class RouterTests {
     private static RouterTask createRouterTask() {
         RouterTask result = new RouterTask();
         for (int i = 0; i < CONNECTION_COUNT; i++) {
-            RouterPort source = new RouterPort(PortDirection.EAST, new Point(0, 5 * i), true);
-            RouterPort destination = new RouterPort(PortDirection.WEST, new Point(20, 5 * i), true);
+            RouterPort source = new RouterPort(PortDirection.EAST, new Point(0, 5 * i));
+            RouterPort destination = new RouterPort(PortDirection.WEST, new Point(20, 5 * i));
             result.addPort(source);
             result.addPort(destination);
             result.addConnection(new RouterConnection(source, destination));

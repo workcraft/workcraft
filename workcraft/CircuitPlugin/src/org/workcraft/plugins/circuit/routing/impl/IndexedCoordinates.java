@@ -1,8 +1,6 @@
 package org.workcraft.plugins.circuit.routing.impl;
 
-import org.workcraft.plugins.circuit.CircuitLayoutSettings;
 import org.workcraft.plugins.circuit.routing.basic.Coordinate;
-import org.workcraft.plugins.circuit.routing.basic.CoordinateOrientation;
 import org.workcraft.plugins.circuit.routing.basic.IndexedInterval;
 
 import java.util.*;
@@ -16,7 +14,7 @@ public class IndexedCoordinates {
     private final TreeMap<Double, Coordinate> values = new TreeMap<>();
     private final Collection<Coordinate> readOnlyValues = Collections.unmodifiableCollection(values.values());
 
-    private final SortedMap<Coordinate, Integer> toIndex = new TreeMap<>();
+    private final Map<Double, Integer> toIndex = new HashMap<>();
     private Coordinate[] toCoordinate;
 
     private final Set<Double> accessibleValues = new HashSet<>();
@@ -82,19 +80,18 @@ public class IndexedCoordinates {
         return oldValue == null;
     }
 
-    private void addValue(boolean isAccessible, CoordinateOrientation orientation, double... values) {
+    private void addValue(boolean isAccessible, double... values) {
         boolean changed = false;
 
-        for (double value : values) {
-            CoordinateOrientation newOrientation = orientation;
-
-            Coordinate oldCoordinate = this.values.get(value);
-
-            if (oldCoordinate != null) {
-                newOrientation = orientation.merge(oldCoordinate.getOrientation());
+        for (double requestedValue : values) {
+            // Values within the threshold are looked up as the same one, so do not keep both
+            Double closeValue = this.values.ceilingKey(requestedValue - THRESHOLD);
+            double value = requestedValue;
+            if ((closeValue != null) && (closeValue <= requestedValue + THRESHOLD)) {
+                value = closeValue;
             }
 
-            Coordinate newCoordinate = new Coordinate(newOrientation, isAccessible || isAccessible(value), value);
+            Coordinate newCoordinate = new Coordinate(isAccessible || isAccessible(value), value);
 
             changed |= add(newCoordinate);
         }
@@ -110,36 +107,8 @@ public class IndexedCoordinates {
      * @param values
      *            a values to be added to the mapping
      */
-    public void addPublic(CoordinateOrientation orientation, double... values) {
-        addValue(true, orientation, values);
-    }
-
-    /**
-     * Add given coordinate to the mapping.
-     *
-     * @param coordinate
-     *            a values to be added to the mapping
-     * @param times
-     *            the number of times to add this coordinate
-     */
-    public void addCoordinate(Coordinate coordinate, int times) {
-        for (int i = 0; i < times; i++) {
-            boolean doHigher = (coordinate.getOrientation() == CoordinateOrientation.ORIENT_HIGHER)
-                    || (coordinate.getOrientation() == CoordinateOrientation.ORIENT_BOTH);
-
-            boolean doLower = (coordinate.getOrientation() == CoordinateOrientation.ORIENT_LOWER)
-                    || (coordinate.getOrientation() == CoordinateOrientation.ORIENT_BOTH);
-
-            double snapMinor = CircuitLayoutSettings.getSnappingMinor();
-            if (doHigher) {
-                addValue(coordinate.isAccessible(), coordinate.getOrientation(),
-                        coordinate.getValue() + i * snapMinor);
-            }
-            if (doLower) {
-                addValue(coordinate.isAccessible(), coordinate.getOrientation(),
-                        coordinate.getValue() - i * snapMinor);
-            }
-        }
+    public void addPublic(double... values) {
+        addValue(true, values);
     }
 
     /**
@@ -148,8 +117,8 @@ public class IndexedCoordinates {
      * @param values
      *            a values to be added to the mapping
      */
-    public void addPrivate(CoordinateOrientation orientation, double... values) {
-        addValue(false, orientation, values);
+    public void addPrivate(double... values) {
+        addValue(false, values);
     }
 
     public int size() {
@@ -168,34 +137,12 @@ public class IndexedCoordinates {
         toCoordinate = new Coordinate[values.size()];
         int idx = 0;
         for (Coordinate coordinate : values.values()) {
-            toIndex.put(coordinate, idx);
+            toIndex.put(coordinate.getValue(), idx);
             toCoordinate[idx] = coordinate;
             idx++;
         }
 
         built = true;
-    }
-
-    /**
-     * Return true if the interval is occupied by some value.
-     *
-     * @param from
-     *            lowest border interval
-     * @param to
-     *            highest border interval
-     * @return true if interval contains a value, false otherwise
-     */
-    public boolean isIntervalOccupied(double from, double to) {
-        assert from <= to : "the interval borders must be provided from lower to higher";
-
-        Double minBorder = values.ceilingKey(from - THRESHOLD);
-        Double maxBorder = values.floorKey(to + THRESHOLD);
-
-        if (minBorder == null || maxBorder == null) {
-            return false;
-        }
-
-        return minBorder <= maxBorder;
     }
 
     /**
@@ -224,7 +171,7 @@ public class IndexedCoordinates {
             return null;
         }
 
-        return new IndexedInterval(toIndex.get(values.get(minBorder)), toIndex.get(values.get(maxBorder)));
+        return new IndexedInterval(toIndex.get(minBorder), toIndex.get(maxBorder));
     }
 
     /**
@@ -254,7 +201,7 @@ public class IndexedCoordinates {
             return null;
         }
 
-        return new IndexedInterval(toIndex.get(values.get(minBorder)), toIndex.get(values.get(maxBorder)));
+        return new IndexedInterval(toIndex.get(minBorder), toIndex.get(maxBorder));
     }
 
     /**

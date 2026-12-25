@@ -4,6 +4,8 @@ import org.workcraft.plugins.circuit.routing.basic.CellState;
 import org.workcraft.plugins.circuit.routing.basic.IndexedInterval;
 import org.workcraft.plugins.circuit.routing.basic.RouterPort;
 
+import java.util.Arrays;
+
 /**
  * Representation of router cells that are used to find routes.
  */
@@ -16,10 +18,36 @@ public class RouterCells {
     public final RouterPort[][] verticalSourcePorts;
     public final RouterPort[][] horizontalSourcePorts;
 
+    /** source port of the net whose pin is in this cell or too close to it. */
+    private final RouterPort[][] pinSourcePorts;
+
+    /** source ports of the nets whose wires go along the first step from a pin. */
+    private final RouterPort[][] horizontalExitSourcePorts;
+    private final RouterPort[][] verticalExitSourcePorts;
+
     public RouterCells(int width, int height) {
+        horizontalExitSourcePorts = new RouterPort[width][height];
+        verticalExitSourcePorts = new RouterPort[width][height];
+        pinSourcePorts = new RouterPort[width][height];
         cells = new int[width][height];
         verticalSourcePorts = new RouterPort[width][height];
         horizontalSourcePorts = new RouterPort[width][height];
+    }
+
+    /**
+     * Copies the cells to add other routes. The pins are shared, as routes do not change them.
+     */
+    public RouterCells(RouterCells other) {
+        horizontalExitSourcePorts = other.horizontalExitSourcePorts;
+        verticalExitSourcePorts = other.verticalExitSourcePorts;
+        pinSourcePorts = other.pinSourcePorts;
+        cells = Arrays.stream(other.cells).map(int[]::clone).toArray(int[][]::new);
+        verticalSourcePorts = copy(other.verticalSourcePorts);
+        horizontalSourcePorts = copy(other.horizontalSourcePorts);
+    }
+
+    private static RouterPort[][] copy(RouterPort[][] sourcePorts) {
+        return Arrays.stream(sourcePorts).map(RouterPort[]::clone).toArray(RouterPort[][]::new);
     }
 
     public boolean isMarked(int x, int y, int value) {
@@ -82,6 +110,34 @@ public class RouterCells {
                 }
             }
         }
+    }
+
+    public void markPin(IndexedInterval hInterval, IndexedInterval vInterval, RouterPort sourcePort) {
+        for (int x = hInterval.getFrom(); x <= hInterval.getTo(); x++) {
+            for (int y = vInterval.getFrom(); y <= vInterval.getTo(); y++) {
+                pinSourcePorts[x][y] = sourcePort;
+            }
+        }
+    }
+
+    public boolean isForeignPin(int x, int y, RouterPort sourcePort) {
+        return (pinSourcePorts[x][y] != null) && (pinSourcePorts[x][y] != sourcePort);
+    }
+
+    public void markPinExit(IndexedInterval hInterval, IndexedInterval vInterval, boolean isHorizontal,
+            RouterPort sourcePort) {
+
+        RouterPort[][] exitSourcePorts = isHorizontal ? horizontalExitSourcePorts : verticalExitSourcePorts;
+        for (int x = hInterval.getFrom(); x <= hInterval.getTo(); x++) {
+            for (int y = vInterval.getFrom(); y <= vInterval.getTo(); y++) {
+                exitSourcePorts[x][y] = sourcePort;
+            }
+        }
+    }
+
+    public boolean isForeignPinExit(int x, int y, boolean isHorizontal, RouterPort sourcePort) {
+        RouterPort exitSourcePort = (isHorizontal ? horizontalExitSourcePorts : verticalExitSourcePorts)[x][y];
+        return (exitSourcePort != null) && (exitSourcePort != sourcePort);
     }
 
     public RouterPort getVerticalSourcePort(int x, int y) {
