@@ -280,8 +280,15 @@ public final class GateUtils {
                 BooleanFormula setFunction = FormulaUtils.replace(contact.getSetFunction(),
                         varAssignment.getFirst(), varAssignment.getSecond(), CLEVER_WORKER);
 
+                BooleanFormula resetFunction = FormulaUtils.replace(contact.getResetFunction(),
+                        varAssignment.getFirst(), varAssignment.getSecond(), CLEVER_WORKER);
+
                 boolean isOne = One.getInstance().equals(setFunction);
-                contact.setInitToOne(isOne);
+                // A sequential gate holds its state if neither set nor reset function is active
+                boolean isHolding = !isOne && Zero.getInstance().equals(resetFunction);
+                if (!isHolding) {
+                    contact.setInitToOne(isOne);
+                }
             }
         }
     }
