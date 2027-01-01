@@ -4,6 +4,8 @@ import org.workcraft.Framework;
 import org.workcraft.commands.AbstractStatisticsCommand;
 import org.workcraft.plugins.circuit.Circuit;
 import org.workcraft.plugins.circuit.refinement.RefinementDependencyGraph;
+import org.workcraft.tasks.TaskProgress;
+import org.workcraft.utils.CommandUtils;
 import org.workcraft.utils.FileUtils;
 import org.workcraft.utils.SortUtils;
 import org.workcraft.utils.TextUtils;
@@ -32,13 +34,27 @@ public class RefinementStatisticsCommand extends AbstractStatisticsCommand {
     }
 
     @Override
+    public void run(WorkspaceEntry we) {
+        String result = CommandUtils.computeCancellableOrNull(getDisplayName(),
+                monitor -> getStatistics(we, new TaskProgress(monitor)));
+
+        if (result != null) {
+            showStatistics(result);
+        }
+    }
+
+    @Override
     public String getStatistics(WorkspaceEntry we) {
+        return getStatistics(we, new TaskProgress());
+    }
+
+    private String getStatistics(WorkspaceEntry we, TaskProgress progress) {
         File topCircuitFile = Framework.getInstance().getWorkspace().getFile(we);
 
         Circuit circuit = WorkspaceUtils.getAs(we, Circuit.class);
         File topEnvFile = circuit == null ? null : circuit.getEnvironmentFile();
 
-        RefinementDependencyGraph rdg = new RefinementDependencyGraph(we);
+        RefinementDependencyGraph rdg = new RefinementDependencyGraph(topCircuitFile, null, progress);
         Set<File> stgFiles = rdg.getStgFiles();
 
         Set<File> circuitFiles = rdg.getCircuitFiles();

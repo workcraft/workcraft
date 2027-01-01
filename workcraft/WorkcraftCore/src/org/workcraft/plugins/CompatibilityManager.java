@@ -6,18 +6,26 @@ import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.exceptions.OperationCancelledException;
 import org.workcraft.plugins.builtin.settings.DebugCommonSettings;
 import org.workcraft.utils.DialogUtils;
+import org.workcraft.utils.GuiUtils;
 import org.workcraft.utils.LogUtils;
 import org.workcraft.utils.WorkUtils;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 public class CompatibilityManager {
+
+    /**
+     * Answer to the question whether to load a file of a newer version, in the order of the dialog buttons.
+     */
+    public enum Answer { YES, YES_TO_ALL, NO }
 
     private static final class Replacement extends HashMap<String, String> {
     }
@@ -39,6 +47,28 @@ public class CompatibilityManager {
     }
 
     private final VersionedReplacementData versionedReplacementData = new VersionedReplacementData();
+
+    // Modification times of the files of newer versions that the user agreed to load
+    private final Map<File, Long> acceptedFiles = new ConcurrentHashMap<>();
+
+    // The user agreed to load all files of newer versions until Workcraft is closed
+    private volatile boolean isAllAccepted;
+
+    private BiFunction<String, String, Answer> confirmation = CompatibilityManager::showConfirmation;
+
+    /**
+     * Replaces the dialog (its message and question) that asks to load a file of a newer version; null restores it.
+     */
+    public void setConfirmation(BiFunction<String, String, Answer> value) {
+        confirmation = (value != null) ? value : CompatibilityManager::showConfirmation;
+    }
+
+    private static Answer showConfirmation(String message, String question) {
+        LogUtils.logWarning(message);
+        // Files are also loaded by tasks, while the dialog belongs to the event dispatch thread
+        int choice = GuiUtils.callOnEdt(() -> DialogUtils.showYesAllNoWarning(message + question, "Open file"));
+        return Answer.values()[choice];
+    }
 
     private ReplacementData getReplacementData(Version version) {
         ReplacementData result = versionedReplacementData.get(version);
@@ -174,13 +204,8 @@ public class CompatibilityManager {
                     currentVersion.revision, Version.Status.RELEASE);
 
             if ((compatibilityVersion != null) && (currentReleaseVersion.compareTo(compatibilityVersion) < 0)) {
-                String message = "Workcraft v" + currentVersion + " may incorrectly read a file " +
-                        "that is declared to be backward-compatible to v" + compatibilityVersion;
-
-                String question = ".\nProceed with loading the file '" + file.getAbsolutePath() + "' anyway?";
-                if (!DialogUtils.showConfirmWarning(message, question, "Open file", true)) {
-                    throw new OperationCancelledException();
-                }
+                confirmLoading(file, "Workcraft v" + currentVersion + " may incorrectly read a file " +
+                        "that is declared to be backward-compatible to v" + compatibilityVersion);
             }
             try (FileInputStream fis = new FileInputStream(file)) {
                 result = process(fis, compatibilityVersion);
@@ -189,6 +214,26 @@ public class CompatibilityManager {
             throw new DeserialisationException(e);
         }
         return result;
+    }
+
+    private void confirmLoading(File file, String message) throws OperationCancelledException {
+        Long time = file.lastModified();
+        if (!time.equals(acceptedFiles.get(file.getAbsoluteFile()))) {
+            if (isAllAccepted) {
+                LogUtils.logWarning(message + ". Loading the file '" + file.getAbsolutePath() + "'");
+            } else {
+                String question = ".\nProceed with loading the file '" + file.getAbsolutePath() + "' anyway?";
+                Answer answer = confirmation.apply(message, question);
+                if (answer == Answer.NO) {
+                    throw new OperationCancelledException();
+                }
+                // Otherwise left as is, as another task may have got "Yes to all" meanwhile
+                if (answer == Answer.YES_TO_ALL) {
+                    isAllAccepted = true;
+                }
+            }
+            acceptedFiles.put(file.getAbsoluteFile(), time);
+        }
     }
 
     public ByteArrayInputStream process(InputStream is, Version version) throws IOException {

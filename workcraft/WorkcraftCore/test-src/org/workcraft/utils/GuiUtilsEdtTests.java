@@ -28,6 +28,30 @@ class GuiUtilsEdtTests {
     }
 
     @Test
+    void testRunLaterFromEdtRunsDirectly() throws InterruptedException, InvocationTargetException {
+        SwingUtilities.invokeAndWait(() -> {
+            boolean[] isRun = {false};
+            GuiUtils.runOnEdtLater(() -> isRun[0] = true);
+            Assertions.assertTrue(isRun[0]);
+        });
+    }
+
+    @Test
+    void testRunLaterFromOtherThreadDoesNotWait() {
+        // The action only ends after the caller has moved on
+        Semaphore finish = new Semaphore(0);
+        boolean[] onEdt = {false};
+        GuiUtils.runOnEdtLater(() -> {
+            finish.acquireUninterruptibly();
+            onEdt[0] = SwingUtilities.isEventDispatchThread();
+        });
+        finish.release();
+        // Waits for the events before it
+        GuiUtils.runOnEdt(() -> { });
+        Assertions.assertTrue(onEdt[0]);
+    }
+
+    @Test
     void testRuntimeExceptionIsPassedToCaller() {
         IllegalArgumentException exception = new IllegalArgumentException();
         Assertions.assertSame(exception, Assertions.assertThrows(IllegalArgumentException.class,

@@ -27,6 +27,7 @@ public class DialogUtils {
     private static final String CONFIG_FILE_CHOOSER_HEIGHT = "filechooser.height";
     private static final String YES_BUTTON_LABEL = "Yes";
     private static final String NO_BUTTON_LABEL = "No";
+    private static final String YES_TO_ALL_BUTTON_LABEL = "Yes to all";
     private static final String CANCEL_BUTTON_LABEL = "Cancel";
 
     private static final AtomicInteger SILENT_COUNT = new AtomicInteger();
@@ -186,12 +187,28 @@ public class DialogUtils {
     }
 
     /**
+     * Asks a question that can also be answered for all further cases at once.
+     *
+     * @return 0 for "Yes" (also if there is no GUI), 1 for "Yes to all", 2 for "No" (also if the dialog is closed)
+     */
+    public static int showYesAllNoWarning(String message, String title) {
+        return showChoiceDialog(message, title, 0, JOptionPane.WARNING_MESSAGE, 0,
+                YES_BUTTON_LABEL, YES_TO_ALL_BUTTON_LABEL, NO_BUTTON_LABEL);
+    }
+
+    /**
      * Asks to choose one of the buttons, whose labels must start with different letters (used as shortcut keys).
      *
      * @return index of the chosen button; the last one if the dialog is closed or there is no GUI
      */
     public static int showChoice(String message, String title, int defaultChoice, int messageType, String... labels) {
-        int result = labels.length - 1;
+        return showChoiceDialog(message, title, defaultChoice, messageType, labels.length - 1, labels);
+    }
+
+    private static int showChoiceDialog(String message, String title, int defaultChoice, int messageType,
+            int nonInteractiveChoice, String... labels) {
+
+        int result = nonInteractiveChoice;
         Framework framework = Framework.getInstance();
         if (isInteractive(framework)) {
             JButton[] buttons = new JButton[labels.length];
@@ -208,9 +225,7 @@ public class DialogUtils {
             dialog.setVisible(true);
             dialog.dispose();
             int index = Arrays.asList(buttons).indexOf(pane.getValue());
-            if (index >= 0) {
-                result = index;
-            }
+            result = (index >= 0) ? index : labels.length - 1;
         }
         return result;
     }
@@ -236,7 +251,8 @@ public class DialogUtils {
 
     private static void setupDialogPaneButton(JDialog dialog, JOptionPane pane, JButton button, String label) {
         button.setText(label);
-        char mnemonic = label.charAt(0);
+        // The first letter of "Yes to all" is taken by "Yes"
+        char mnemonic = YES_TO_ALL_BUTTON_LABEL.equals(label) ? 'A' : label.charAt(0);
         button.setMnemonic(mnemonic);
         int key = KeyEvent.getExtendedKeyCodeForChar(mnemonic);
         button.addActionListener(l -> buttonAction(dialog, pane, button));

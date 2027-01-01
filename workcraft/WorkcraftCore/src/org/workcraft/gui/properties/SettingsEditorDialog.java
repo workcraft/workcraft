@@ -16,6 +16,7 @@ import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.List;
 
 public class SettingsEditorDialog extends JDialog {
 
@@ -141,7 +142,7 @@ public class SettingsEditorDialog extends JDialog {
             sectionLabel.setText("");
         } else {
             currentConfig = new Config();
-            page.save(currentConfig);
+            Framework.getInstance().getPluginManager().saveSettings(currentConfig);
             restoreButton.setText("Restore defaults");
             sectionLabel.setText(page.getSection() + SEPARATOR + page.getName());
         }
@@ -227,8 +228,8 @@ public class SettingsEditorDialog extends JDialog {
 
     private void cancelAction() {
         modalResult = false;
-        if ((currentPage != null) && (currentConfig != null)) {
-            currentPage.load(currentConfig);
+        if (currentConfig != null) {
+            loadAllSettings(currentConfig);
         }
         setObject(null);
         setVisible(false);
@@ -236,7 +237,7 @@ public class SettingsEditorDialog extends JDialog {
 
     private void restoreAction() {
         if (currentPage != null) {
-            currentPage.load(new Config());
+            restoreDefaultValues(currentPage);
             setObject(currentPage);
         } else {
             final Framework framework = Framework.getInstance();
@@ -245,6 +246,31 @@ public class SettingsEditorDialog extends JDialog {
                 framework.resetConfig();
             }
         }
+    }
+
+    // All settings are restored, as rows of a page may belong to the settings of another plugin
+    static void loadAllSettings(Config config) {
+        // Settings are loaded without applying them, which is only for the values confirmed by the user
+        Framework.getInstance().getPluginManager().getSortedSettings().forEach(settings -> settings.load(config));
+    }
+
+    static void restoreDefaultValues(Settings page) {
+        Config previousConfig = new Config();
+        Framework.getInstance().getPluginManager().saveSettings(previousConfig);
+        // Defaults of rows that belong to other settings are only known while those are reset too
+        loadAllSettings(new Config());
+        List<Runnable> defaults = page.getDescriptors().stream()
+                .<Runnable>map(SettingsEditorDialog::captureValue)
+                .toList();
+
+        loadAllSettings(previousConfig);
+        page.load(new Config());
+        defaults.forEach(Runnable::run);
+    }
+
+    private static <V> Runnable captureValue(PropertyDescriptor<V> descriptor) {
+        V value = descriptor.getValue();
+        return () -> descriptor.setValue(value);
     }
 
     public boolean reveal() {

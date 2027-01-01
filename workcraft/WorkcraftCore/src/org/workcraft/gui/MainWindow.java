@@ -66,6 +66,7 @@ import java.awt.geom.AffineTransform;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.List;
 import java.util.stream.Collectors;
 
 public class MainWindow extends JFrame {
@@ -172,6 +173,7 @@ public class MainWindow extends JFrame {
     private final TaskManagerProgressTimer taskManagerTimer = new TaskManagerProgressTimer();
 
     private final Map<WorkspaceEntry, EditorPanelDockable> weDockableMap = new HashMap<>();
+    private boolean editorsFrozen;
 
     public MainWindow() {
         super();
@@ -251,6 +253,26 @@ public class MainWindow extends JFrame {
         }
         requestFocus(editorPanelDockable);
         return getEditor(editorPanelDockable);
+    }
+
+    public boolean isEditorsFrozen() {
+        return editorsFrozen;
+    }
+
+    /**
+     * Frozen editors show a snapshot instead of their models, including editors opened meanwhile, which are blank.
+     */
+    public void setEditorsFrozen(boolean frozen) {
+        List<GraphEditorPanel> editorPanels = weDockableMap.values().stream()
+                .map(this::getEditor)
+                .filter(GraphEditorPanel.class::isInstance)
+                .map(GraphEditorPanel.class::cast)
+                .toList();
+
+        // Snapshots are painted from the models, hence taken before freezing
+        editorPanels.forEach(frozen ? GraphEditorPanel::takeSnapshot : GraphEditorPanel::dropSnapshot);
+        editorsFrozen = frozen;
+        editorPanels.forEach(GraphEditorPanel::repaint);
     }
 
     private GraphEditor createEditor(WorkspaceEntry we) {

@@ -26,6 +26,8 @@ import org.workcraft.serialisation.ReferenceProducer;
 import org.workcraft.serialisation.References;
 import org.workcraft.serialisation.XMLCommonAttributes;
 import org.workcraft.shared.DataAccumulator;
+import org.workcraft.tasks.CancellableTask;
+import org.workcraft.tasks.TaskCancelledException;
 import org.workcraft.workspace.*;
 import org.xml.sax.SAXException;
 
@@ -126,7 +128,11 @@ public final class WorkUtils {
                 adjustPropertyFilePaths(me.getVisualModel(), base, true);
                 return me;
             } catch (OperationCancelledException ignored) {
-                // Operation cancelled by the user
+                // A task would give a wrong result without the model, hence it is cancelled altogether
+                if (CancellableTask.isRunning()) {
+                    LogUtils.logWarning("Cancelled, as file '" + file.getAbsolutePath() + "' is not loaded");
+                    throw new TaskCancelledException();
+                }
             }
         }
         return null;

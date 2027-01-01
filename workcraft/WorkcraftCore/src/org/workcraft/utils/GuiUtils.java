@@ -429,6 +429,18 @@ public class GuiUtils {
     }
 
     /**
+     * Runs the action on the event dispatch thread, but does not wait for it if called from another thread, as the
+     * event dispatch thread may be waiting for that one.
+     */
+    public static void runOnEdtLater(Runnable action) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            action.run();
+        } else {
+            SwingUtilities.invokeLater(action);
+        }
+    }
+
+    /**
      * Runs the action on the event dispatch thread and waits for its result. The caller must not hold a lock that
      * the event dispatch thread may need.
      */

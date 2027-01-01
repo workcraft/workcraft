@@ -20,15 +20,19 @@ public abstract class AbstractStatisticsCommand implements ScriptableCommand<Str
     }
 
     @Override
-    public final void run(WorkspaceEntry we) {
+    public void run(WorkspaceEntry we) {
         execute(we);
     }
 
     @Override
     public final String execute(WorkspaceEntry we) {
         String result = getStatistics(we);
-        DialogUtils.showInfo(result, "Statistics");
+        showStatistics(result);
         return result;
+    }
+
+    protected void showStatistics(String text) {
+        DialogUtils.showInfo(text, "Statistics");
     }
 
     public abstract String getStatistics(WorkspaceEntry we);
