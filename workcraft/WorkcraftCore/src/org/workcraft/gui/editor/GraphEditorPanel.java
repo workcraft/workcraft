@@ -393,6 +393,12 @@ public class GraphEditorPanel extends JPanel implements StateObserver, GraphEdit
         if (!framework.isInGuiMode()) {
             return;
         }
+        final MainWindow mainWindow = framework.getMainWindow();
+        if (mainWindow.getCurrentEditor() != this) {
+            // The property panel shows the current editor; this one updates it on becoming current
+            updatePropertyViewRequested = false;
+            return;
+        }
         ModelProperties properties;
         final VisualNode defaultNode = we.getDefaultNode();
         final VisualNode templateNode = we.getTemplateNode();
@@ -414,7 +420,6 @@ public class GraphEditorPanel extends JPanel implements StateObserver, GraphEdit
             }
         }
 
-        final MainWindow mainWindow = framework.getMainWindow();
         final PropertyEditorPanel propertyEditorPanel = mainWindow.getPropertyEditorPanel();
         GraphEditorTool tool = (toolbox == null) ? null : toolbox.getSelectedTool();
         if ((tool == null) || !tool.requiresPropertyEditor() || properties.getDescriptors().isEmpty()) {
