@@ -62,10 +62,20 @@ public class TaskControl extends JPanel {
         return cancelRequested;
     }
 
+    public void setCancelEnabled(boolean value) {
+        cancelButton.setEnabled(value);
+        if (value) {
+            // A disabled button loses the focus, without which the window ignores its keys
+            cancelButton.requestFocusInWindow();
+        }
+    }
+
     public void cancel() {
-        cancelRequested = true;
-        cancelButton.setEnabled(false);
-        cancelButton.setText("Cancelling...");
+        if (cancelButton.isEnabled()) {
+            cancelRequested = true;
+            cancelButton.setEnabled(false);
+            cancelButton.setText("Cancelling...");
+        }
     }
 
 }

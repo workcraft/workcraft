@@ -12,6 +12,9 @@ import java.awt.event.WindowEvent;
 final class OperationCancelDialog<T> extends JDialog implements ProgressMonitor<T> {
 
     private static final long serialVersionUID = 4633136071864781499L;
+    private static final int SHOW_DELAY_MS = 1000;
+    // Beyond any screen
+    private static final Point HIDDEN_LOCATION = new Point(-20000, -20000);
     private final TaskControl taskControl;
     private Result<? extends T> result = null;
 
@@ -39,6 +42,25 @@ final class OperationCancelDialog<T> extends JDialog implements ProgressMonitor<
         doLayout();
     }
 
+
+    /**
+     * Blocks the input at once, as a modal dialog, but only comes into view if the task is still running after a
+     * delay, so that it does not flash for quick tasks. Returns when the task is finished.
+     */
+    void showWhileRunning() {
+        Point location = getLocation();
+        setLocation(HIDDEN_LOCATION);
+        // A key pressed before the dialog is seen is not meant for it
+        taskControl.setCancelEnabled(false);
+        Timer timer = new Timer(SHOW_DELAY_MS, event -> {
+            setLocation(location);
+            taskControl.setCancelEnabled(true);
+        });
+        timer.setRepeats(false);
+        timer.start();
+        setVisible(true);
+        timer.stop();
+    }
 
     @Override
     public void setDetails(String details) {
