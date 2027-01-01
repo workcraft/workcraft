@@ -21,6 +21,7 @@ import org.workcraft.plugins.CompatibilityManager;
 import org.workcraft.plugins.PluginManager;
 import org.workcraft.plugins.builtin.settings.EditorCommonSettings;
 import org.workcraft.tasks.ExtendedTaskManager;
+import org.workcraft.tasks.TaskCancelledException;
 import org.workcraft.tasks.TaskManager;
 import org.workcraft.utils.*;
 import org.workcraft.workspace.*;
@@ -707,6 +708,8 @@ public final class Framework {
         try {
             me = WorkUtils.loadModel(file);
             resources = WorkUtils.loadResources(file);
+        } catch (TaskCancelledException e) {
+            throw e;
         } catch (RuntimeException e) {
             throw new DeserialisationException(e);
         }
