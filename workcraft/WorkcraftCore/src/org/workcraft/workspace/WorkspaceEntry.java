@@ -497,29 +497,32 @@ public class WorkspaceEntry implements ObservableState {
         VisualModel model = modelEntry.getVisualModel();
         if (!model.getSelection().isEmpty()) {
             captureMemento();
-            model.beforeCopy();
-            // Remember the current level, selected nodes, and then jump to the root level.
-            Container currentLevel = model.getCurrentLevel();
-            Collection<VisualNode> selectedNodes = new HashSet<>(model.getSelection());
-            model.setCurrentLevel(model.getRoot());
-            // Starting from the root, delete irrelevant containers and ungroup the containers of the selected nodes.
-            for (Node container : Hierarchy.getPath(currentLevel)) {
-                if ((container != model.getRoot()) && (container instanceof VisualNode)) {
-                    model.select((VisualNode) container);
-                    model.selectInverse();
-                    model.deleteSelection();
-                    model.select((VisualNode) container);
-                    model.ungroupSelection();
+            try {
+                model.beforeCopy();
+                // Remember the current level, selected nodes, and then jump to the root level.
+                Container currentLevel = model.getCurrentLevel();
+                Collection<VisualNode> selectedNodes = new HashSet<>(model.getSelection());
+                model.setCurrentLevel(model.getRoot());
+                // Starting from the root, delete irrelevant containers and ungroup the containers of the selected nodes.
+                for (Node container : Hierarchy.getPath(currentLevel)) {
+                    if ((container != model.getRoot()) && (container instanceof VisualNode)) {
+                        model.select((VisualNode) container);
+                        model.selectInverse();
+                        model.deleteSelection();
+                        model.select((VisualNode) container);
+                        model.ungroupSelection();
+                    }
                 }
+                // Now the selected nodes should be at the root level; delete everything except the selected nodes.
+                model.select(selectedNodes);
+                model.selectInverse();
+                model.deleteSelection();
+                // Save the remaining nodes to clipboard.
+                final Framework framework = Framework.getInstance();
+                framework.clipboard = WorkUtils.mementoModel(modelEntry);
+            } finally {
+                cancelMemento();
             }
-            // Now the selected nodes should be at the root level; delete everything except the selected nodes.
-            model.select(selectedNodes);
-            model.selectInverse();
-            model.deleteSelection();
-            // Save the remaining nodes to clipboard.
-            final Framework framework = Framework.getInstance();
-            framework.clipboard = WorkUtils.mementoModel(modelEntry);
-            cancelMemento();
         }
     }
 
