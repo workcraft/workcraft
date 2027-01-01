@@ -103,6 +103,10 @@ public final class ScanUtils {
                         || hasContactWithPrefix(component, CircuitSettings.getScantmPort()))
                 .collect(Collectors.toList());
 
+        if (scanComponents.isEmpty()) {
+            return false;
+        }
+
         Set<VisualFunctionComponent> scaninInversionComponents = scanComponents.stream()
                 .filter(ScanUtils::needsScaninInversion)
                 .collect(Collectors.toSet());
@@ -118,7 +122,7 @@ public final class ScanUtils {
         connectCommonInputPort(circuit, scanComponents,
                 CircuitSettings.getScantmPort(), CircuitSettings.getScantmPin(), false);
 
-        return !scanComponents.isEmpty();
+        return true;
     }
 
     private static boolean hasContactWithPrefix(VisualCircuitComponent component, String prefix) {
@@ -192,6 +196,10 @@ public final class ScanUtils {
                         && hasContactWithName(component, CircuitSettings.getScanoutPort())))
                 .collect(Collectors.toList());
 
+        if (scanComponents.isEmpty()) {
+            return false;
+        }
+
         convertPathbreakerToScan(circuit, scanComponents);
 
         // Add always common scan port and connect them to corresponding scan pins - scanen/SE, scanck/CK, scantm/TM
@@ -207,7 +215,7 @@ public final class ScanUtils {
         // Stitch scan components in order of their position - left-to-right and top-to-bottom
         stitchScanComponents(circuit, SpaceUtils.orderComponentsByPosition(scanComponents));
 
-        return !scanComponents.isEmpty();
+        return true;
     }
 
     private static boolean hasContactWithName(VisualCircuitComponent component, String name) {

@@ -6,13 +6,17 @@ import org.junit.jupiter.api.Test;
 import org.workcraft.Framework;
 import org.workcraft.dom.math.MathConnection;
 import org.workcraft.exceptions.DeserialisationException;
+import org.workcraft.exceptions.InvalidConnectionException;
 import org.workcraft.plugins.circuit.commands.ScanInsertionCommand;
 import org.workcraft.plugins.circuit.commands.TestableGateInsertionCommand;
 import org.workcraft.plugins.circuit.utils.CircuitUtils;
+import org.workcraft.plugins.circuit.utils.GateUtils;
 import org.workcraft.plugins.circuit.utils.RefinementUtils;
+import org.workcraft.utils.BackendUtils;
 import org.workcraft.utils.Hierarchy;
 import org.workcraft.utils.PackageUtils;
 import org.workcraft.utils.WorkspaceUtils;
+import org.workcraft.workspace.ModelEntry;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import java.net.URL;
@@ -24,6 +28,7 @@ class ScanCommandTests {
     static void init() {
         final Framework framework = Framework.getInstance();
         framework.init();
+        CircuitSettings.setGateLibrary(BackendUtils.getTemplateLibraryPath("workcraft.lib"));
     }
 
     @Test
@@ -473,6 +478,89 @@ class ScanCommandTests {
         Assertions.assertEquals(expectedSignalConnections, getSignalConnectionCount(circuit));
 
         framework.closeWork(we);
+    }
+
+    @Test
+    void testScanChainInsertionWithoutScanComponents() throws InvalidConnectionException {
+        testInsertionWithoutScanComponents(false);
+    }
+
+    @Test
+    void testScanIndividualInsertionWithoutScanComponents() throws InvalidConnectionException {
+        testInsertionWithoutScanComponents(true);
+    }
+
+    private void testInsertionWithoutScanComponents(boolean useIndividualScan) throws InvalidConnectionException {
+        setScanSettings(useIndividualScan);
+        VisualCircuit circuit = new VisualCircuit(new Circuit());
+        VisualFunctionComponent buffer = GateUtils.createBufferGate(circuit);
+        circuit.connect(circuit.getOrCreatePort("in", Contact.IOType.INPUT), buffer.getFirstVisualInput());
+        circuit.connect(buffer.getGateOutput(), circuit.getOrCreatePort("out", Contact.IOType.OUTPUT));
+        WorkspaceEntry we = createUnchangedWork(circuit);
+
+        new ScanInsertionCommand().run(we);
+
+        Assertions.assertEquals(Map.of("in", 1, "out", 1), getSignalConnectionCount(circuit.getMathModel()));
+        Assertions.assertEquals(1, circuit.getVisualFunctionComponents().size());
+        Assertions.assertFalse(we.isChanged());
+        Framework.getInstance().closeWork(we);
+    }
+
+    @Test
+    void testScanChainInsertionThroughHierarchy() throws InvalidConnectionException {
+        testInsertionThroughHierarchy(false, "");
+    }
+
+    @Test
+    void testScanIndividualInsertionThroughHierarchy() throws InvalidConnectionException {
+        testInsertionThroughHierarchy(true, "__0");
+    }
+
+    // There are no path breakers in the circuit itself, only a component whose refinement already has scan
+    private void testInsertionThroughHierarchy(boolean useIndividualScan, String suffix)
+            throws InvalidConnectionException {
+
+        setScanSettings(useIndividualScan);
+        VisualCircuit circuit = new VisualCircuit(new Circuit());
+        VisualFunctionComponent component = circuit.createFunctionComponent(null);
+        circuit.connect(circuit.getOrCreatePort("in", Contact.IOType.INPUT),
+                circuit.getOrCreateContact(component, "in", Contact.IOType.INPUT));
+
+        circuit.connect(circuit.getOrCreateContact(component, "out", Contact.IOType.OUTPUT),
+                circuit.getOrCreatePort("out", Contact.IOType.OUTPUT));
+
+        for (String name : List.of("scanin" + suffix, "scanen" + suffix, "scanck")) {
+            circuit.getOrCreateContact(component, name, Contact.IOType.INPUT);
+        }
+        circuit.getOrCreateContact(component, "scanout" + suffix, Contact.IOType.OUTPUT);
+        WorkspaceEntry we = createUnchangedWork(circuit);
+
+        new ScanInsertionCommand().run(we);
+
+        Map<String, Integer> expectedSignalConnections = Map.of("in", 1, "out", 1, "scanck", 1,
+                "scanin" + suffix, 1, "scanen" + suffix, 1, "scanout" + suffix, 1);
+
+        Assertions.assertEquals(expectedSignalConnections, getSignalConnectionCount(circuit.getMathModel()));
+        Assertions.assertEquals(0, getHangingContactCount(circuit.getMathModel()));
+        Assertions.assertTrue(we.isChanged());
+        Framework.getInstance().closeWork(we);
+    }
+
+    private void setScanSettings(boolean useIndividualScan) {
+        CircuitSettings.setScaninData("scanin / SI");
+        CircuitSettings.setScanoutData("scanout / SO");
+        CircuitSettings.setScanckData("scanck / CK");
+        CircuitSettings.setScantmData(null);
+        CircuitSettings.setUseIndividualScan(useIndividualScan);
+        CircuitSettings.setUseScanInitialisation(false);
+        CircuitSettings.setScanoutBufferingStyle(CircuitSettings.ScanoutBufferingStyle.BUFFER_NEEDED);
+    }
+
+    private WorkspaceEntry createUnchangedWork(VisualCircuit circuit) {
+        ModelEntry me = new ModelEntry(new CircuitDescriptor(), circuit);
+        WorkspaceEntry we = Framework.getInstance().createWork(me, "scan");
+        we.setChanged(false);
+        return we;
     }
 
     private int getHangingContactCount(Circuit circuit) {
