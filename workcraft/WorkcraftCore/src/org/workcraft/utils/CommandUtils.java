@@ -9,6 +9,9 @@ import org.workcraft.gui.actions.ActionMenuItem;
 import org.workcraft.gui.tools.GraphEditor;
 import org.workcraft.gui.workspace.Path;
 import org.workcraft.plugins.PluginManager;
+import org.workcraft.tasks.CancellableTask;
+import org.workcraft.tasks.ProgressMonitor;
+import org.workcraft.tasks.Result;
 import org.workcraft.workspace.WorkspaceEntry;
 
 import javax.swing.*;
@@ -248,6 +251,35 @@ public class CommandUtils {
                 return null;
             });
         }
+    }
+
+    /**
+     * Runs the slow action on works in a task, so that the event dispatch thread stays responsive. Meanwhile, the
+     * editors keep showing the state before the action, as they must not paint a model while it changes. The action
+     * must access the GUI only through the event dispatch thread. Returns what the action returns, or null if it was
+     * cancelled, see CancellableTask.
+     */
+    public static <T> T computeCancellableOrNull(String description, Function<ProgressMonitor<?>, T> action) {
+        Framework framework = Framework.getInstance();
+        boolean freeze = framework.isInGuiMode() && SwingUtilities.isEventDispatchThread();
+        if (freeze) {
+            framework.getMainWindow().setEditorsFrozen(true);
+        }
+        Result<? extends T> result;
+        try {
+            result = framework.getTaskManager().execute(new CancellableTask<>(action), description);
+        } finally {
+            if (freeze) {
+                framework.getMainWindow().setEditorsFrozen(false);
+            }
+        }
+        if (result.getCause() instanceof RuntimeException e) {
+            throw e;
+        }
+        if (result.getCause() instanceof Error e) {
+            throw e;
+        }
+        return result.getPayload();
     }
 
     public static void run(WorkspaceEntry we, String className) {

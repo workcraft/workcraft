@@ -30,6 +30,7 @@ import java.awt.event.*;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.io.Serial;
 import java.util.*;
 
@@ -121,6 +122,7 @@ public class GraphEditorPanel extends JPanel implements StateObserver, GraphEdit
     private boolean firstPaint = true;
     private boolean updateEditorPanelRequested = true;
     private boolean updatePropertyViewRequested = true;
+    private BufferedImage snapshot;
     private final Timer updateEditorPanelTimer;
     private final Timer updatePropertyTimer;
 
@@ -190,9 +192,43 @@ public class GraphEditorPanel extends JPanel implements StateObserver, GraphEdit
         ruler.setShape(0, 0, getWidth(), getHeight());
     }
 
+    public void takeSnapshot() {
+        if ((getWidth() > 0) && (getHeight() > 0) && (getGraphicsConfiguration() != null)) {
+            AffineTransform deviceTransform = getGraphicsConfiguration().getDefaultTransform();
+            BufferedImage image = new BufferedImage(
+                    (int) Math.ceil(getWidth() * deviceTransform.getScaleX()),
+                    (int) Math.ceil(getHeight() * deviceTransform.getScaleY()),
+                    BufferedImage.TYPE_INT_RGB);
+
+            Graphics2D g = image.createGraphics();
+            g.scale(deviceTransform.getScaleX(), deviceTransform.getScaleY());
+            g.setClip(0, 0, getWidth(), getHeight());
+            paint(g);
+            g.dispose();
+            snapshot = image;
+        }
+    }
+
+    public void dropSnapshot() {
+        snapshot = null;
+    }
+
+    private boolean isFrozen() {
+        MainWindow mainWindow = Framework.getInstance().getMainWindow();
+        return (mainWindow != null) && mainWindow.isEditorsFrozen();
+    }
+
     @Override
     public void paint(Graphics g) {
         Graphics2D g2d = (Graphics2D) g;
+        if (isFrozen()) {
+            g2d.setBackground(EditorCommonSettings.getBackgroundColor());
+            g2d.clearRect(0, 0, getWidth(), getHeight());
+            if (snapshot != null) {
+                g2d.drawImage(snapshot, 0, 0, getWidth(), getHeight(), null);
+            }
+            return;
+        }
 
         AffineTransform screenTransform = (AffineTransform) g2d.getTransform().clone();
 
@@ -390,7 +426,8 @@ public class GraphEditorPanel extends JPanel implements StateObserver, GraphEdit
 
     public void updatePropertyView() {
         final Framework framework = Framework.getInstance();
-        if (!framework.isInGuiMode()) {
+        if (!framework.isInGuiMode() || isFrozen()) {
+            // A frozen editor keeps the request, so the properties are updated after unfreezing
             return;
         }
         final MainWindow mainWindow = framework.getMainWindow();

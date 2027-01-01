@@ -1,6 +1,7 @@
 package org.workcraft.tasks;
 
 import org.workcraft.gui.tasks.TaskControl;
+import org.workcraft.utils.GuiUtils;
 
 import javax.swing.*;
 import java.awt.*;
@@ -41,12 +42,12 @@ final class OperationCancelDialog<T> extends JDialog implements ProgressMonitor<
 
     @Override
     public void setDetails(String details) {
-        taskControl.setDetails(details);
+        GuiUtils.runOnEdtLater(() -> taskControl.setDetails(details));
     }
 
     @Override
     public void progressUpdate(double completion) {
-        taskControl.setProgress(completion);
+        GuiUtils.runOnEdtLater(() -> taskControl.setProgress(completion));
     }
 
     @Override

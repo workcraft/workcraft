@@ -6,6 +6,7 @@ import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.exceptions.OperationCancelledException;
 import org.workcraft.plugins.builtin.settings.DebugCommonSettings;
 import org.workcraft.utils.DialogUtils;
+import org.workcraft.utils.GuiUtils;
 import org.workcraft.utils.LogUtils;
 import org.workcraft.utils.WorkUtils;
 
@@ -178,7 +179,8 @@ public class CompatibilityManager {
                         "that is declared to be backward-compatible to v" + compatibilityVersion;
 
                 String question = ".\nProceed with loading the file '" + file.getAbsolutePath() + "' anyway?";
-                if (!DialogUtils.showConfirmWarning(message, question, "Open file", true)) {
+                // Files are also loaded by tasks, while the dialog belongs to the event dispatch thread
+                if (!GuiUtils.callOnEdt(() -> DialogUtils.showConfirmWarning(message, question, "Open file", true))) {
                     throw new OperationCancelledException();
                 }
             }

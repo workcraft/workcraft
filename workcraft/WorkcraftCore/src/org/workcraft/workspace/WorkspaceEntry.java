@@ -72,7 +72,7 @@ public class WorkspaceEntry implements ObservableState {
                 framework.getWorkspace().fireEntryChanged(this);
                 MainWindow mainWindow = framework.getMainWindow();
                 if (mainWindow != null) {
-                    mainWindow.refreshWorkspaceEntryTitle(this);
+                    GuiUtils.runOnEdtLater(() -> mainWindow.refreshWorkspaceEntryTitle(this));
                 }
             }
         }
@@ -360,6 +360,10 @@ public class WorkspaceEntry implements ObservableState {
     }
 
     public void updateActionState() {
+        GuiUtils.runOnEdtLater(this::updateActionStateOnEdt);
+    }
+
+    private void updateActionStateOnEdt() {
         MainWindowActions.MERGE_WORK_ACTION.setEnabled(canModify);
         MainWindowActions.EDIT_UNDO_ACTION.setEnabled(canModify && history.canUndo());
         MainWindowActions.EDIT_REDO_ACTION.setEnabled(canModify && history.canRedo());
