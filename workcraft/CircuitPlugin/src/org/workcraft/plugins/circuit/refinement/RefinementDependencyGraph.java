@@ -5,6 +5,7 @@ import org.workcraft.exceptions.DeserialisationException;
 import org.workcraft.plugins.circuit.Circuit;
 import org.workcraft.plugins.circuit.FunctionComponent;
 import org.workcraft.plugins.stg.Stg;
+import org.workcraft.tasks.TaskProgress;
 import org.workcraft.utils.*;
 import org.workcraft.workspace.ModelEntry;
 import org.workcraft.workspace.WorkspaceEntry;
@@ -36,6 +37,11 @@ public class RefinementDependencyGraph {
 
     // Top model is used as is (not cloned), so it must not be changed. If null, it is loaded from the file.
     public RefinementDependencyGraph(File topFile, ModelEntry topModel) {
+        this(topFile, topModel, new TaskProgress());
+    }
+
+    // The number of files is not known in advance, hence the progress is only used to stop loading them
+    public RefinementDependencyGraph(File topFile, ModelEntry topModel, TaskProgress progress) {
         this.topFile = topFile;
         Deque<File> stack = new ArrayDeque<>();
         try {
@@ -50,6 +56,7 @@ public class RefinementDependencyGraph {
 
         Set<File> visited = new HashSet<>();
         while (!stack.isEmpty()) {
+            progress.checkCancelled();
             File file = stack.pop();
             if (visited.add(file)) {
                 if (!FileUtils.isReadableFile(file)) {

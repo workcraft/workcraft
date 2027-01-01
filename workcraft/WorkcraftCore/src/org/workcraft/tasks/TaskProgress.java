@@ -9,6 +9,13 @@ public class TaskProgress {
     private int total;
     private int done;
 
+    /**
+     * Progress that is not shown and cannot be cancelled, for callers that do not run a task.
+     */
+    public TaskProgress() {
+        this(new BasicProgressMonitor<>());
+    }
+
     public TaskProgress(ProgressMonitor<?> monitor) {
         this.monitor = monitor;
     }
